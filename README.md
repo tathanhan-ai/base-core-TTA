@@ -1,90 +1,193 @@
-# An Gia Green Microservices Workspace
+# Reusable Microservices Workspace
 
-This folder is the internal microservices workspace extracted from the current An Gia Green projects.
+Workspace này tách từ hệ thống An Gia Green và đang được chuẩn hóa để dùng lại cho
+`my-app`, `anti-scam`, `projectos` và các dự án mới.
 
-It is intentionally separate from:
+## Trạng thái hiện tại
 
-- `D:\duancode\angiagreen_backend`
-- `D:\duancode\angiagreen`
-- `D:\duancode\angiagreen_admin`
+| Thành phần | Trạng thái | Có thể dùng ngay |
+| --- | --- | --- |
+| `api-gateway` | Functional trong môi trường development | Proxy `/api/v1/*` đến các service đang chạy |
+| `auth-service` | Functional v1, lưu MongoDB | Register, login, refresh, logout, `/me`, reset password |
+| `notification-service` | Partial | Gửi OTP reset password bằng console hoặc SMTP |
+| `backend-core` | Functional | Express bootstrap, validation, errors, health/readiness, MongoDB |
+| `contracts`, `api-client`, `web-auth` | Functional cho auth | Type, HTTP client và access/refresh token store |
+| Các service còn lại | Scaffold | Chỉ có health, manifest và `legacy-src`; chưa có nghiệp vụ hoàn chỉnh |
 
-That keeps the live project stable while the reusable services are prepared.
+Không xem `GET /health`, manifest hoặc code trong `legacy-src` là bằng chứng một
+service đã sẵn sàng production.
 
-## What is inside
+## Luồng đang chạy thật
 
 ```text
-microservices
-  services
-    api-gateway
-    auth-service
-    user-service
-    rbac-audit-service
-    notification-service
-    payment-service
-    media-service
-    catalog-service
-    inventory-service
-    order-service
-    promotion-service
-    loyalty-service
-    booking-service
-    content-service
-  packages
-    backend-core
-    contracts
-    api-client
-    admin-kit
-    ui
-    i18n
-    web-auth
-  docs
-    MIGRATION_MAP.md
-    SERVICE_PORTS.md
-    NEXT_STEPS.md
+Frontend/mobile
+  -> http://localhost:4100/api/v1/auth/*
+  -> api-gateway
+  -> auth-service
+  -> MongoDB auth_service
+  -> notification-service (khi gửi OTP)
+  -> console development hoặc SMTP production
 ```
 
-## Recommended workflow
+Frontend chỉ gọi gateway. Không cấu hình frontend gọi trực tiếp port của từng service.
 
-1. Keep An Gia Green running from the old apps while services are extracted.
-2. Move shared backend utilities into `packages/backend-core`.
-3. Move shared FE/BE types into `packages/contracts`.
-4. Move one stable service first: `auth-service`.
-5. Add contract tests before replacing the old route in `angiagreen_backend`.
+## Cấu trúc tài liệu
 
-## Run checks
+| Vị trí | Nội dung |
+| --- | --- |
+| [`services/README.md`](services/README.md) | Chạy, tạo, migrate và kế thừa một backend service |
+| [`packages/README.md`](packages/README.md) | Dùng các package chung trong backend/frontend |
+| [`projects/README.md`](projects/README.md) | Tạo profile dự án và kế thừa cấu hình |
+| [`docs/AUTH_V1.md`](docs/AUTH_V1.md) | API, env và cách tích hợp auth v1 |
+| [`docs/CROSS_PROJECT_REUSE_GUIDE.md`](docs/CROSS_PROJECT_REUSE_GUIDE.md) | Ma trận tái sử dụng giữa các loại dự án |
+| [`docs/MIGRATION_MAP.md`](docs/MIGRATION_MAP.md) | Nguồn legacy và đích migrate |
+| [`docs/DIRECTORY_VERSION_PLAN.md`](docs/DIRECTORY_VERSION_PLAN.md) | Cấu trúc thư mục và roadmap phiên bản |
 
-```bash
-npm run check
-```
+## Yêu cầu môi trường
 
-## Run a service
+- Node.js 20 trở lên.
+- npm 10 trở lên.
+- Docker Desktop và Docker Compose nếu chạy theo cách khuyến nghị.
 
-Install dependencies from this folder first:
+## Chạy nhanh
 
-```bash
+Tại thư mục gốc:
+
+```powershell
 npm install
+npm run check
+docker compose up -d --build mongo notification-service auth-service api-gateway
+docker compose ps
+npm run smoke:auth
 ```
 
-Then run one service:
+Các địa chỉ chính:
 
-```bash
-npm run start:auth
+```text
+Gateway health:       http://localhost:4100/health
+Gateway manifest:     http://localhost:4100/manifest
+Auth readiness:       http://localhost:4101/ready
+Notification ready:   http://localhost:4104/ready
+MongoDB local:        mongodb://localhost:27018
 ```
 
-Each service exposes:
+Dừng container nhưng giữ dữ liệu MongoDB:
 
-- `GET /health`
-- `GET /`
+```powershell
+docker compose down
+```
 
-`auth-service` now has functional v1 domain APIs. Other domain services remain scaffolds and are moved one by one.
+## Kế thừa cho một dự án mới
 
-Auth integration and configuration: `docs/AUTH_V1.md`.
+### 1. Tạo profile dự án
 
-## `src` vs `legacy-src`
+Chọn profile gần nhất trong `projects`, sau đó copy và sửa tên:
 
-Most services/packages have:
+```powershell
+Copy-Item -Recurse projects/my-app projects/new-app
+```
 
-- `src`: clean scaffold for the new reusable service/package.
-- `legacy-src`: copied source files from the current An Gia Green projects, kept as migration material.
+Sửa `projects/new-app/project.config.json`:
 
-Do not treat `legacy-src` as production-ready microservice code yet. Move code from `legacy-src` into `src` gradually, then update imports so each service only depends on shared packages or service clients.
+```json
+{
+  "schemaVersion": "1.0",
+  "projectId": "new-app",
+  "name": "New App",
+  "type": "basic-site",
+  "features": {
+    "auth": true,
+    "notification": true,
+    "commerce": false,
+    "booking": false
+  },
+  "domainServices": [],
+  "adapters": {
+    "storage": "local",
+    "mail": "smtp",
+    "payment": "none",
+    "queue": "none"
+  }
+}
+```
+
+`project.config.json` hiện là profile khai báo và tài liệu hóa lựa chọn. Nó chưa tự
+động sửa `docker-compose.yml` hoặc nạp env; chỉ chạy các service đã được bật và đã
+có runtime phù hợp.
+
+### 2. Cấu hình frontend chỉ gọi gateway
+
+Next.js:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4100
+```
+
+Expo:
+
+```env
+EXPO_PUBLIC_API_URL=http://<IP_MAY_DEV>:4100
+```
+
+Thiết bị thật không dùng `localhost` để gọi máy phát triển.
+
+### 3. Dùng client và token store chung
+
+```ts
+import { createApiClient, createAuthClient } from "@internal/api-client";
+import { createBrowserTokenStore } from "@internal/web-auth";
+
+const tokenStore = createBrowserTokenStore("access_token", window.localStorage);
+const api = createApiClient({
+  baseUrl: process.env.NEXT_PUBLIC_API_URL!,
+  tokenStore,
+});
+
+export const auth = createAuthClient(api, tokenStore);
+```
+
+Nếu project nằm ngoài npm workspace này, publish package lên private registry hoặc
+dùng đường dẫn Git/package tarball ổn định; không copy rải rác source của package vào app.
+
+### 4. Kế thừa và ghi đè cài đặt
+
+Thứ tự quyết định cấu hình runtime:
+
+```text
+Biến môi trường thật
+  -> giá trị trong Docker Compose hoặc file .env của service
+  -> giá trị mặc định trong source code
+```
+
+Quy tắc:
+
+- Copy `.env.example` thành `.env`; không commit `.env`.
+- Giữ secret, URL, SMTP password và production origin trong env.
+- Docker Compose dùng mục `environment`; nó không tự đọc `.env` nằm trong từng service.
+- `project.config.json` chọn feature/adapters; env cung cấp thông tin kết nối thật.
+- Logic riêng của dự án nằm ở domain service riêng, không đưa vào `backend-core`.
+
+## Các lệnh thường dùng
+
+| Lệnh | Mục đích |
+| --- | --- |
+| `npm install` | Cài toàn bộ npm workspaces |
+| `npm run check` | Kiểm tra JavaScript và TypeScript packages |
+| `npm run smoke:auth` | Kiểm tra auth end-to-end qua gateway |
+| `npm run start:gateway` | Chạy gateway trực tiếp bằng Node |
+| `npm run start:auth` | Chạy auth-service trực tiếp bằng Node |
+| `docker compose logs -f auth-service` | Theo dõi log auth |
+
+## `src` và `legacy-src`
+
+- `src`: code được dùng khi service/package khởi động.
+- `legacy-src`: code tham chiếu từ monolith để migrate dần.
+
+Khi migrate, chuyển từng luồng hoàn chỉnh vào `src`, thay import model chéo bằng
+HTTP client/contract, thêm kiểm tra rồi mới cho frontend dùng route mới.
+
+## Production gate
+
+Trước production cần thay toàn bộ placeholder secret, bật MongoDB authentication và
+backup, dùng HTTPS/reverse proxy, giới hạn port nội bộ, SMTP thật, CORS production và
+shared rate-limit store khi auth chạy nhiều replica.
