@@ -1,0 +1,124 @@
+export type Language = "vi" | "en" | "zh";
+export type LocalizedText = Record<Language, string>;
+export type LocalizedList = Record<Language, string[]>;
+
+export type Pagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+export type PaginatedResponse<T> = {
+  items: T[];
+  pagination: Pagination;
+};
+
+export type UserStatus = "active" | "locked" | "disabled";
+export type UserRoleCode = "customer" | "doctor" | "admin" | "super_admin" | string;
+export type MembershipLevelCode = "member" | "silver" | "gold" | "platinum" | "diamond";
+
+export type OrderStatus =
+  | "pending"
+  | "confirmed"
+  | "shipping"
+  | "delivered"
+  | "cancelled"
+  | "failed"
+  | "returned";
+
+export type PaymentMethod = "cod" | "bank" | "vnpay" | string;
+export type PaymentStatus = "unpaid" | "pending" | "paid" | "failed" | "refunded";
+
+export type AppointmentStatus =
+  | "pending"
+  | "confirmed"
+  | "completed"
+  | "cancelled"
+  | "rejected"
+  | "rescheduled";
+
+export type PublishStatus = "draft" | "published" | "hidden" | "archived";
+
+export type Address = {
+  id?: string;
+  name: string;
+  phone: string;
+  address?: string;
+  detailAddress?: string;
+  city: string;
+  district: string;
+  ward: string;
+  isDefault?: boolean;
+};
+
+export type SafeUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  avatar?: string;
+  role: UserRoleCode;
+  status?: UserStatus;
+  membershipLevel?: MembershipLevelCode;
+  points?: number;
+};
+
+export type ProductSummary = {
+  id: string;
+  name: LocalizedText;
+  slug: string;
+  sku?: string;
+  categoryId: string;
+  price: number;
+  originalPrice?: number;
+  discount?: number;
+  image?: string;
+  inStock?: boolean;
+};
+
+export type OrderItem = {
+  productId: string;
+  categoryId?: string;
+  productName: string;
+  quantity: number;
+  price: number;
+  image?: string;
+};
+
+export type ServiceHealth = {
+  status: "ok";
+  service: string;
+  timestamp: string;
+};
+
+export type RegisterRequest = {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+};
+
+export type LoginRequest = {
+  email: string;
+  password: string;
+};
+
+export type AuthSession = {
+  user: SafeUser;
+  token: string;
+  accessToken: string;
+  accessTokenExpiresIn: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+};
+
+export type PasswordResetRequest = {
+  email: string;
+  otp: string;
+  password: string;
+};
+
+export type MessageResponse = {
+  message: string;
+};

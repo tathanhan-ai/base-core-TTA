@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "packages/api-client/src/**/*.ts",
+    "packages/contracts/src/**/*.ts",
+    "packages/platform-config/src/**/*.ts",
+    "packages/web-auth/src/**/*.ts"
+  ]
+}

@@ -1,0 +1,244 @@
+services:
+  mongo:
+    image: mongo:6.0
+    container_name: internal_microservices_mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - microservices_mongo:/data/db
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: api-gateway
+    environment:
+      - PORT=4100
+      - SERVICE_NAME=api-gateway
+      - AUTH_SERVICE_URL=http://auth-service:4101
+      - USER_SERVICE_URL=http://user-service:4102
+      - RBAC_AUDIT_SERVICE_URL=http://rbac-audit-service:4103
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4104
+      - PAYMENT_SERVICE_URL=http://payment-service:4105
+      - MEDIA_SERVICE_URL=http://media-service:4106
+      - CATALOG_SERVICE_URL=http://catalog-service:4110
+      - INVENTORY_SERVICE_URL=http://inventory-service:4111
+      - ORDER_SERVICE_URL=http://order-service:4112
+      - PROMOTION_SERVICE_URL=http://promotion-service:4113
+      - LOYALTY_SERVICE_URL=http://loyalty-service:4114
+      - BOOKING_SERVICE_URL=http://booking-service:4115
+      - CONTENT_SERVICE_URL=http://content-service:4116
+    ports:
+      - "4100:4100"
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: auth-service
+    environment:
+      - PORT=4101
+      - SERVICE_NAME=auth-service
+      - MONGO_URI=mongodb://mongo:27017/auth_service
+      - JWT_SECRET=replace-with-a-long-random-secret
+      - ACCESS_TOKEN_EXPIRES_IN=15m
+      - REFRESH_TOKEN_EXPIRES_DAYS=30
+      - DEFAULT_USER_ROLE=customer
+      - ADMIN_ROLES=admin,super_admin
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4104
+      - INTERNAL_SERVICE_TOKEN=replace-with-a-shared-internal-token
+    ports:
+      - "4101:4101"
+    depends_on:
+      - mongo
+      - notification-service
+
+  user-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: user-service
+    environment:
+      - PORT=4102
+      - SERVICE_NAME=user-service
+      - MONGO_URI=mongodb://mongo:27017/user_service
+    ports:
+      - "4102:4102"
+    depends_on:
+      - mongo
+
+  rbac-audit-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: rbac-audit-service
+    environment:
+      - PORT=4103
+      - SERVICE_NAME=rbac-audit-service
+      - MONGO_URI=mongodb://mongo:27017/rbac_audit_service
+    ports:
+      - "4103:4103"
+    depends_on:
+      - mongo
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: notification-service
+    environment:
+      - PORT=4104
+      - SERVICE_NAME=notification-service
+      - MONGO_URI=mongodb://mongo:27017/notification_service
+      - INTERNAL_SERVICE_TOKEN=replace-with-a-shared-internal-token
+      - MAIL_PROVIDER=console
+      - MAIL_APP_NAME=Internal Platform
+    ports:
+      - "4104:4104"
+    depends_on:
+      - mongo
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: payment-service
+    environment:
+      - PORT=4105
+      - SERVICE_NAME=payment-service
+    ports:
+      - "4105:4105"
+
+  media-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: media-service
+    environment:
+      - PORT=4106
+      - SERVICE_NAME=media-service
+    ports:
+      - "4106:4106"
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: catalog-service
+    environment:
+      - PORT=4110
+      - SERVICE_NAME=catalog-service
+      - MONGO_URI=mongodb://mongo:27017/catalog_service
+    ports:
+      - "4110:4110"
+    depends_on:
+      - mongo
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: inventory-service
+    environment:
+      - PORT=4111
+      - SERVICE_NAME=inventory-service
+      - MONGO_URI=mongodb://mongo:27017/inventory_service
+    ports:
+      - "4111:4111"
+    depends_on:
+      - mongo
+
+  order-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: order-service
+    environment:
+      - PORT=4112
+      - SERVICE_NAME=order-service
+      - MONGO_URI=mongodb://mongo:27017/order_service
+      - CATALOG_SERVICE_URL=http://catalog-service:4110
+      - INVENTORY_SERVICE_URL=http://inventory-service:4111
+      - PROMOTION_SERVICE_URL=http://promotion-service:4113
+      - LOYALTY_SERVICE_URL=http://loyalty-service:4114
+      - PAYMENT_SERVICE_URL=http://payment-service:4105
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4104
+    ports:
+      - "4112:4112"
+    depends_on:
+      - mongo
+
+  promotion-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: promotion-service
+    environment:
+      - PORT=4113
+      - SERVICE_NAME=promotion-service
+      - MONGO_URI=mongodb://mongo:27017/promotion_service
+    ports:
+      - "4113:4113"
+    depends_on:
+      - mongo
+
+  loyalty-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: loyalty-service
+    environment:
+      - PORT=4114
+      - SERVICE_NAME=loyalty-service
+      - MONGO_URI=mongodb://mongo:27017/loyalty_service
+      - PAYMENT_SERVICE_URL=http://payment-service:4105
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4104
+    ports:
+      - "4114:4114"
+    depends_on:
+      - mongo
+
+  booking-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: booking-service
+    environment:
+      - PORT=4115
+      - SERVICE_NAME=booking-service
+      - MONGO_URI=mongodb://mongo:27017/booking_service
+    ports:
+      - "4115:4115"
+    depends_on:
+      - mongo
+
+  content-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: content-service
+    environment:
+      - PORT=4116
+      - SERVICE_NAME=content-service
+      - MONGO_URI=mongodb://mongo:27017/content_service
+    ports:
+      - "4116:4116"
+    depends_on:
+      - mongo
+
+volumes:
+  microservices_mongo:

@@ -1,0 +1,24 @@
+{
+  "name": "angiagreen-microservices",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Internal reusable microservices workspace extracted from An Gia Green.",
+  "workspaces": [
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "check": "node scripts/check-js.js && tsc -p tsconfig.packages.json",
+    "smoke:auth": "node scripts/smoke-auth.js",
+    "start:gateway": "npm --workspace @angiagreen-ms/api-gateway start",
+    "start:auth": "npm --workspace @angiagreen-ms/auth-service start",
+    "start:user": "npm --workspace @angiagreen-ms/user-service start",
+    "start:rbac-audit": "npm --workspace @angiagreen-ms/rbac-audit-service start",
+    "start:notification": "npm --workspace @angiagreen-ms/notification-service start",
+    "start:payment": "npm --workspace @angiagreen-ms/payment-service start"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "typescript": "^5.9.3"
+  }
+}

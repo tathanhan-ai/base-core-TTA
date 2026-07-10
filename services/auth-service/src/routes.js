@@ -1,0 +1,81 @@
+const express = require("express");
+const rateLimit = require("express-rate-limit");
+const { getNumberEnv, validateRequest } = require("@internal/backend-core");
+const {
+  adminLogin,
+  forgotPassword,
+  login,
+  logout,
+  me,
+  refresh,
+  register,
+  resetPassword,
+} = require("./controllers/authController");
+const { protect } = require("./middlewares/authMiddleware");
+const {
+  forgotPasswordSchema,
+  loginSchema,
+  logoutSchema,
+  refreshTokenSchema,
+  registerSchema,
+  resetPasswordSchema,
+} = require("./validations/authSchemas");
+
+const router = express.Router();
+const windowMs = getNumberEnv("AUTH_RATE_LIMIT_WINDOW_MINUTES", 15) * 60 * 1000;
+
+// ponytail: these limits are per process; add a shared store when auth runs on multiple replicas.
+const authLimiter = rateLimit({
+  windowMs,
+  limit: getNumberEnv("AUTH_RATE_LIMIT_MAX", 20),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many authentication attempts", code: "RATE_LIMITED" },
+});
+const passwordResetLimiter = rateLimit({
+  windowMs,
+  limit: getNumberEnv("PASSWORD_RESET_RATE_LIMIT_MAX", 5),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many password reset attempts", code: "RATE_LIMITED" },
+});
+
+const manifest = {
+  service: "auth-service",
+  version: "v1",
+  owns: ["User credentials", "Access tokens", "Refresh tokens", "Password reset requests"],
+  endpoints: [
+    "POST /register",
+    "POST /login",
+    "POST /admin/login",
+    "POST /refresh",
+    "POST /logout",
+    "POST /forgot-password",
+    "POST /reset-password",
+    "GET /me",
+  ],
+  dependencies: ["MongoDB", "notification-service for password reset delivery"],
+};
+
+router.get("/", (_req, res) => res.json(manifest));
+router.get("/manifest", (_req, res) => res.json(manifest));
+router.post("/register", authLimiter, validateRequest({ body: registerSchema }), register);
+router.post("/login", authLimiter, validateRequest({ body: loginSchema }), login);
+router.post("/admin/login", authLimiter, validateRequest({ body: loginSchema }), adminLogin);
+router.post("/refresh", authLimiter, validateRequest({ body: refreshTokenSchema }), refresh);
+router.post("/logout", protect, validateRequest({ body: logoutSchema }), logout);
+router.post(
+  "/forgot-password",
+  passwordResetLimiter,
+  validateRequest({ body: forgotPasswordSchema }),
+  forgotPassword
+);
+router.post(
+  "/reset-password",
+  passwordResetLimiter,
+  validateRequest({ body: resetPasswordSchema }),
+  resetPassword
+);
+router.get("/me", protect, me);
+
+module.exports = router;

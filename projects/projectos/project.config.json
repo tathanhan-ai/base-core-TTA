@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "projectId": "projectos",
+  "name": "ProjectOS",
+  "type": "admin-dashboard",
+  "locales": ["vi", "en"],
+  "features": {
+    "auth": true,
+    "rbac": true,
+    "audit": true,
+    "settings": true,
+    "content": false,
+    "media": true,
+    "notification": true,
+    "jobs": false,
+    "extension": false,
+    "realtime": false,
+    "commerce": false,
+    "booking": false
+  },
+  "domainServices": ["projectos-service"],
+  "adapters": {
+    "storage": "local",
+    "mail": "smtp",
+    "payment": "none",
+    "queue": "none"
+  }
+}
