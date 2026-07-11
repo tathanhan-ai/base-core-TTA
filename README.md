@@ -5,6 +5,9 @@ Workspace này tách từ hệ thống An Gia Green và đang được chuẩn h
 
 ## Trạng thái hiện tại
 
+- Root package: `0.2.0`.
+- Roadmap: `v1.0-core` đã sẵn sàng cho development/integration; bước tiếp theo là `v1.0-content`.
+
 | Thành phần | Trạng thái | Có thể dùng ngay |
 | --- | --- | --- |
 | `api-gateway` | Functional trong môi trường development | Proxy `/api/v1/*` đến các service đang chạy |
@@ -170,6 +173,14 @@ Quy tắc:
 - Docker Compose dùng mục `environment`; nó không tự đọc `.env` nằm trong từng service.
 - `project.config.json` chọn feature/adapters; env cung cấp thông tin kết nối thật.
 - Logic riêng của dự án nằm ở domain service riêng, không đưa vào `backend-core`.
+- Thêm `projectId` vào `ALLOWED_PROJECT_IDS` của `settings-service` trước khi đọc/ghi settings.
+
+Ví dụ:
+
+```env
+PROJECT_ID=my-app
+ALLOWED_PROJECT_IDS=my-app,anti-scam,projectos
+```
 
 ## Các lệnh thường dùng
 
@@ -178,6 +189,7 @@ Quy tắc:
 | `npm install` | Cài toàn bộ npm workspaces |
 | `npm run check` | Kiểm tra JavaScript và TypeScript packages |
 | `npm run smoke:auth` | Kiểm tra auth end-to-end qua gateway |
+| `npm run smoke:core` | Kiểm tra Auth/User/RBAC/Audit/Settings qua gateway |
 | `npm run start:gateway` | Chạy gateway trực tiếp bằng Node |
 | `npm run start:auth` | Chạy auth-service trực tiếp bằng Node |
 | `docker compose logs -f auth-service` | Theo dõi log auth |
@@ -192,6 +204,8 @@ HTTP client/contract, thêm kiểm tra rồi mới cho frontend dùng route mớ
 
 ## Production gate
 
-Trước production cần thay toàn bộ placeholder secret, bật MongoDB authentication và
-backup, dùng HTTPS/reverse proxy, giới hạn port nội bộ, SMTP thật, CORS production và
-shared rate-limit store khi auth chạy nhiều replica.
+Trước production cần nạp JWT/internal secret ngẫu nhiên từ environment, bật MongoDB
+authentication và backup, dùng HTTPS/reverse proxy, không publish port service nội bộ,
+SMTP thật, CORS production và shared rate-limit store khi auth chạy nhiều replica.
+Tài khoản bị khóa hiện revoke refresh token ngay; access token đã cấp còn hiệu lực tối đa
+15 phút. Bổ sung token version hoặc introspection nếu production cần revoke tức thời.
