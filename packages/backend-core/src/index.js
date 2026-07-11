@@ -3,8 +3,9 @@ const compression = require("compression");
 const cors = require("cors");
 const express = require("express");
 const helmet = require("helmet");
+const jwt = require("jsonwebtoken");
 const morgan = require("morgan");
-const { ZodError } = require("zod");
+const { z, ZodError } = require("zod");
 
 class AppError extends Error {
   constructor(message, statusCode = 500, code = "APP_ERROR", details) {
@@ -54,6 +55,60 @@ const requestContext = (req, res, next) => {
   next();
 };
 
+const authenticateJwt = asyncHandler(async (req, _res, next) => {
+  const [scheme, token] = String(req.get("authorization") || "").split(" ");
+
+  if (scheme !== "Bearer" || !token) {
+    throw new AppError("Authentication token is required", 401, "AUTH_TOKEN_MISSING");
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, requireEnv("JWT_SECRET"));
+  } catch {
+    throw new AppError("Authentication token is invalid or expired", 401, "AUTH_TOKEN_INVALID");
+  }
+
+  const userId = decoded.id || decoded.sub;
+  if (!userId) {
+    throw new AppError("Authentication token has no user id", 401, "AUTH_TOKEN_INVALID");
+  }
+
+  req.auth = {
+    id: String(userId),
+    email: decoded.email ? String(decoded.email) : undefined,
+    name: decoded.name ? String(decoded.name) : undefined,
+    role: decoded.role ? String(decoded.role) : undefined,
+  };
+  next();
+});
+
+const requireRoles = (...roles) => (req, _res, next) => {
+  if (!req.auth) {
+    next(new AppError("Authentication is required", 401, "AUTH_REQUIRED"));
+    return;
+  }
+
+  if (!roles.includes(req.auth.role)) {
+    next(new AppError("You do not have permission for this action", 403, "FORBIDDEN"));
+    return;
+  }
+
+  next();
+};
+
+const requireInternalService = (req, _res, next) => {
+  const expected = Buffer.from(requireEnv("INTERNAL_SERVICE_TOKEN"));
+  const received = Buffer.from(String(req.get("x-internal-token") || ""));
+
+  if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+    next(new AppError("Internal service authentication failed", 401, "INTERNAL_AUTH_FAILED"));
+    return;
+  }
+
+  next();
+};
+
 const formatIssues = (error) =>
   error.issues.map((issue) => ({
     path: issue.path.join("."),
@@ -94,6 +149,11 @@ const validateRequest = (schemas = {}) => (req, _res, next) => {
     next(error);
   }
 };
+
+const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+});
 
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -257,6 +317,7 @@ const startService = ({ serviceName, port, routes, mongoUri = process.env.MONGO_
 
 module.exports = {
   AppError,
+  authenticateJwt,
   asyncHandler,
   connectMongo,
   createServiceApp,
@@ -265,8 +326,11 @@ module.exports = {
   getEnv,
   getNumberEnv,
   getPagination,
+  paginationQuerySchema,
   requestContext,
+  requireInternalService,
   requireEnv,
+  requireRoles,
   startService,
   toPaginatedResponse,
   validateRequest,

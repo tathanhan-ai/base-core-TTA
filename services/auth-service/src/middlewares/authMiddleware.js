@@ -29,4 +29,18 @@ const protect = asyncHandler(async (req, _res, next) => {
   next();
 });
 
-module.exports = { protect };
+const requireRole = (...roles) => (req, _res, next) => {
+  if (!req.user) {
+    next(new AppError("Authentication is required", 401, "AUTH_REQUIRED"));
+    return;
+  }
+
+  if (!roles.includes(req.user.role)) {
+    next(new AppError("You do not have permission for this action", 403, "FORBIDDEN"));
+    return;
+  }
+
+  next();
+};
+
+module.exports = { protect, requireRole };

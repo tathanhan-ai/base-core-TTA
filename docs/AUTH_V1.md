@@ -26,6 +26,8 @@ Web/mobile app
 | GET | `/api/v1/auth/me` | Return the authenticated user |
 | POST | `/api/v1/auth/forgot-password` | Create and deliver a password reset OTP |
 | POST | `/api/v1/auth/reset-password` | Reset the password and revoke all sessions |
+| GET | `/api/v1/auth/admin/users` | Paginated credential/account list for admins |
+| PATCH | `/api/v1/auth/admin/users/:userId/status` | Lock, disable or reactivate an account |
 
 The notification route is internal-only. Gateway requests containing an `internal` path are rejected.
 

@@ -44,4 +44,14 @@ export const createAuthClient = (api: ApiClient, tokenStore?: TokenStore) => ({
     api.post<MessageResponse>("/api/v1/auth/forgot-password", { email }),
   resetPassword: (body: PasswordResetRequest) =>
     api.post<MessageResponse>("/api/v1/auth/reset-password", body),
+  adminListUsers: (page = 1, limit = 20, search = "", status?: "active" | "locked" | "disabled") => {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (search) query.set("search", search);
+    if (status) query.set("status", status);
+    return api.get<import("@internal/contracts").PaginatedResponse<SafeUser>>(
+      `/api/v1/auth/admin/users?${query}`
+    );
+  },
+  adminUpdateStatus: (userId: string, status: "active" | "locked" | "disabled") =>
+    api.patch<SafeUser>(`/api/v1/auth/admin/users/${userId}/status`, { status }),
 });

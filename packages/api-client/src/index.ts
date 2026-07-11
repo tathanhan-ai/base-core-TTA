@@ -72,3 +72,6 @@ export const createApiClient = ({ baseUrl, tokenStore, onUnauthorized }: ApiClie
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 export * from "./v1/auth.client";
+export * from "./v1/rbac.client";
+export * from "./v1/settings.client";
+export * from "./v1/user.client";

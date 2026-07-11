@@ -1,52 +1,36 @@
 # Next steps
 
-## Phase 1 - Prepare shared foundation
+## Đã hoàn tất
 
-1. Install dependencies inside `D:\duancode\microservices`.
-2. Move backend utility code into `packages/backend-core`.
-3. Normalize shared types in `packages/contracts`.
-4. Replace customer/admin API clients with `packages/api-client`.
-5. Extract `ResourceManager` and admin shell into `packages/admin-kit`.
+- Workspace cài dependency và type-check được.
+- Gateway proxy `/api/v1` và chặn public internal route.
+- MongoDB connection, health và readiness dùng chung.
+- Auth v1: session, reset password, admin account status.
+- User v1: profile, address, favorite và saved payment method.
+- RBAC/Audit v1: role, assignment, permission check và audit log.
+- Settings v1: public project settings, SEO, contact và feature flags.
+- Contracts, API clients và smoke test cho v1 core.
 
-## Phase 2 - Extract stable services first
+## Bước tiếp theo: v1.0-content
 
-Recommended order:
+1. Hoàn thiện `media-service` với local storage trước và metadata MongoDB.
+2. Hoàn thiện `content-service` cho posts/pages, draft/published và SEO.
+3. Mở rộng `notification-service` với in-app notification và SMTP production.
+4. Thêm contracts, API clients và smoke test cho ba flow trên.
+5. Tích hợp một project thật qua gateway để làm UAT.
 
-1. `auth-service`
-2. `notification-service`
-3. `payment-service`
-4. `rbac-audit-service`
-5. `media-service`
+## Chưa nên ưu tiên
 
-These services are the most reusable and have fewer domain dependencies.
+- Commerce (`catalog`, `inventory`, `order`, `promotion`, `payment`) chỉ làm khi có project cần.
+- Booking chỉ làm khi có project booking.
+- Worker/extension/realtime thuộc mốc `v1.1`.
+- Multi-tenant sâu và event bus thuộc `v2.0` khi có nhu cầu thực tế.
 
-## Phase 3 - Extract domain services
+## Production gate còn lại
 
-Recommended order:
-
-1. `catalog-service`
-2. `inventory-service`
-3. `promotion-service`
-4. `loyalty-service`
-5. `order-service`
-6. `booking-service`
-7. `content-service`
-
-`order-service` should not be extracted first because it depends on many other services.
-
-## Phase 4 - Connect frontend apps
-
-1. Point `angiagreen_admin` to `api-gateway`.
-2. Point `angiagreen` customer site to `api-gateway`.
-3. Enable refresh token flow in both frontends.
-4. Keep the old backend running until each route has been moved and tested.
-
-## Acceptance checklist
-
-- Each service has `GET /health`.
-- Each service has a manifest showing owned models and planned routes.
-- Shared contracts match frontend and backend status fields.
-- Auth 401/403/refresh/logout tests pass.
-- Order create/cancel/status tests pass after order extraction.
-- Inventory reserve/release/commit tests pass after inventory extraction.
-- Payment callback success/fail tests pass after payment extraction.
+- Thay placeholder JWT/internal token và SMTP credentials.
+- MongoDB authentication, backup và migration strategy.
+- HTTPS ingress; không expose trực tiếp port service nội bộ.
+- Shared rate-limit store khi chạy nhiều auth replica.
+- Centralized logs/metrics/tracing và graceful shutdown.
+- Staging UAT trước khi gọi là production-ready.

@@ -22,6 +22,7 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104
       - PAYMENT_SERVICE_URL=http://payment-service:4105
       - MEDIA_SERVICE_URL=http://media-service:4106
+      - SETTINGS_SERVICE_URL=http://settings-service:4107
       - CATALOG_SERVICE_URL=http://catalog-service:4110
       - INVENTORY_SERVICE_URL=http://inventory-service:4111
       - ORDER_SERVICE_URL=http://order-service:4112
@@ -42,13 +43,13 @@ services:
       - PORT=4101
       - SERVICE_NAME=auth-service
       - MONGO_URI=mongodb://mongo:27017/auth_service
-      - JWT_SECRET=replace-with-a-long-random-secret
+      - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
       - ACCESS_TOKEN_EXPIRES_IN=15m
       - REFRESH_TOKEN_EXPIRES_DAYS=30
       - DEFAULT_USER_ROLE=customer
       - ADMIN_ROLES=admin,super_admin
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104
-      - INTERNAL_SERVICE_TOKEN=replace-with-a-shared-internal-token
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
     ports:
       - "4101:4101"
     depends_on:
@@ -65,8 +66,9 @@ services:
       - PORT=4102
       - SERVICE_NAME=user-service
       - MONGO_URI=mongodb://mongo:27017/user_service
+      - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
     ports:
-      - "4102:4102"
+      - "127.0.0.1:4102:4102"
     depends_on:
       - mongo
 
@@ -80,8 +82,10 @@ services:
       - PORT=4103
       - SERVICE_NAME=rbac-audit-service
       - MONGO_URI=mongodb://mongo:27017/rbac_audit_service
+      - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
     ports:
-      - "4103:4103"
+      - "127.0.0.1:4103:4103"
     depends_on:
       - mongo
 
@@ -126,6 +130,25 @@ services:
       - SERVICE_NAME=media-service
     ports:
       - "4106:4106"
+
+  settings-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: settings-service
+    environment:
+      - PORT=4107
+      - SERVICE_NAME=settings-service
+      - MONGO_URI=mongodb://mongo:27017/settings_service
+      - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
+      - PROJECT_ID=default
+      - ALLOWED_PROJECT_IDS=default,core-smoke
+      - DEFAULT_SITE_NAME=Internal Platform
+    ports:
+      - "127.0.0.1:4107:4107"
+    depends_on:
+      - mongo
 
   catalog-service:
     build:

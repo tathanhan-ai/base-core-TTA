@@ -2,7 +2,9 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const { getNumberEnv, validateRequest } = require("@internal/backend-core");
 const {
+  adminListUsers,
   adminLogin,
+  adminUpdateStatus,
   forgotPassword,
   login,
   logout,
@@ -11,14 +13,17 @@ const {
   register,
   resetPassword,
 } = require("./controllers/authController");
-const { protect } = require("./middlewares/authMiddleware");
+const { protect, requireRole } = require("./middlewares/authMiddleware");
 const {
+  accountStatusSchema,
+  adminUsersQuerySchema,
   forgotPasswordSchema,
   loginSchema,
   logoutSchema,
   refreshTokenSchema,
   registerSchema,
   resetPasswordSchema,
+  userIdParamsSchema,
 } = require("./validations/authSchemas");
 
 const router = express.Router();
@@ -53,6 +58,8 @@ const manifest = {
     "POST /forgot-password",
     "POST /reset-password",
     "GET /me",
+    "GET /admin/users",
+    "PATCH /admin/users/:userId/status",
   ],
   dependencies: ["MongoDB", "notification-service for password reset delivery"],
 };
@@ -77,5 +84,19 @@ router.post(
   resetPassword
 );
 router.get("/me", protect, me);
+router.get(
+  "/admin/users",
+  protect,
+  requireRole("admin", "super_admin"),
+  validateRequest({ query: adminUsersQuerySchema }),
+  adminListUsers
+);
+router.patch(
+  "/admin/users/:userId/status",
+  protect,
+  requireRole("admin", "super_admin"),
+  validateRequest({ params: userIdParamsSchema, body: accountStatusSchema }),
+  adminUpdateStatus
+);
 
 module.exports = router;

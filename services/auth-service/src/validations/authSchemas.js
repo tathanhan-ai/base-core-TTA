@@ -25,12 +25,23 @@ const resetPasswordSchema = z.object({
 
 const refreshTokenSchema = z.object({ refreshToken: z.string().trim().min(20) });
 const logoutSchema = z.object({ refreshToken: z.string().trim().min(20).optional() });
+const adminUsersQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
+  search: z.string().trim().max(120).optional(),
+  status: z.enum(["active", "locked", "disabled"]).optional(),
+});
+const userIdParamsSchema = z.object({ userId: z.string().trim().min(1).max(120) });
+const accountStatusSchema = z.object({ status: z.enum(["active", "locked", "disabled"]) });
 
 module.exports = {
+  accountStatusSchema,
+  adminUsersQuerySchema,
   forgotPasswordSchema,
   loginSchema,
   logoutSchema,
   refreshTokenSchema,
   registerSchema,
   resetPasswordSchema,
+  userIdParamsSchema,
 };

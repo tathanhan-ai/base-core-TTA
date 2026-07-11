@@ -7,9 +7,9 @@ Tài liệu này chia workspace theo thư mục, chức năng và phiên bản �
 
 | Version | Trạng thái | Mục tiêu |
 | --- | --- | --- |
-| `v0.1` | Hiện tại | Scaffold service, `/health`, `/manifest`, legacy source để migrate |
-| `v0.2` | Foundation | Cài được workspace, gateway proxy, Mongo connect, project config |
-| `v1.0` | Core reusable | Auth, user, RBAC, audit, settings, content, media, notification chạy thật |
+| `v0.1` | Hoàn tất | Scaffold service, `/health`, `/manifest`, legacy source để migrate |
+| `v0.2` | Phiên bản package hiện tại | Workspace, gateway proxy, Mongo, project config và v1 core development |
+| `v1.0` | Đang thực hiện | Core đã hoàn tất; còn content, media và notification đầy đủ |
 | `v1.1` | App extension | Worker/jobs, extension/mobile sync, realtime notification |
 | `v2.0` | Breaking changes | Multi-tenant sâu, event bus/queue chuẩn, breaking API contracts |
 
@@ -355,22 +355,23 @@ Gateway chịu trách nhiệm prefix version.
 
 | Hiện tại | Giữ nguyên | Cần bổ sung |
 | --- | --- | --- |
-| `services/api-gateway` | Có scaffold | Proxy + `/api/v1` |
-| `services/auth-service` | Có legacy source | Migrate route thật |
-| `services/user-service` | Có legacy source | Migrate profile/admin |
-| `services/rbac-audit-service` | Có legacy source | Permission guard + audit API |
+| `services/api-gateway` | Functional development | Bổ sung production ingress/observability |
+| `services/auth-service` | Functional v1 | Bổ sung production secret/rate-limit store |
+| `services/user-service` | Functional v1 | Kết nối media khi upload avatar chạy thật |
+| `services/rbac-audit-service` | Functional v1 | Bổ sung retention/export audit khi có nhu cầu |
+| `services/settings-service` | Functional v1 | Bổ sung deployment config generator khi cần |
 | `services/content-service` | Có legacy source | Posts/pages API |
 | `services/media-service` | Chưa có legacy | Upload local/S3 |
-| `packages/backend-core` | Có Express core | DB connect, readiness, rate limit |
-| `packages/contracts` | Có type cơ bản | Chia `v1` theo domain |
-| `packages/api-client` | Có fetch client | Domain clients |
+| `packages/backend-core` | Functional v0.2 | Production telemetry/graceful shutdown |
+| `packages/contracts` | Core contracts | Mở rộng theo content/media/notification |
+| `packages/api-client` | Core domain clients | Mở rộng theo content/media/notification |
 | `packages/ui` | Placeholder | Chỉ bổ sung khi app thứ hai cần thật |
 
 ## Build order
 
-1. `v0.2`: fix install, DB connect, gateway proxy, project config.
-2. `v1.0-core`: auth, user, rbac-audit, settings.
-3. `v1.0-content`: content, media, notification.
+1. `v0.2`: hoàn tất install, DB connect, gateway proxy, project config.
+2. `v1.0-core`: hoàn tất auth, user, rbac-audit, settings ở development.
+3. `v1.0-content`: bước tiếp theo gồm content, media, notification đầy đủ.
 4. `v1.1-anti-scam`: worker, extension, anti-scam-service.
 5. `v1.1-commerce`: catalog, inventory, order, payment nếu cần.
 
@@ -386,4 +387,3 @@ Một thư mục/service được xem là sẵn sàng dùng lại khi có:
 - Contract type trong `packages/contracts/src/v1`.
 - API client trong `packages/api-client/src/v1`.
 - Smoke check tối thiểu.
-

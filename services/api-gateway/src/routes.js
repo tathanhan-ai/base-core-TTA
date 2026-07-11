@@ -9,6 +9,7 @@ const upstreams = {
   notification: process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4104",
   payment: process.env.PAYMENT_SERVICE_URL || "http://localhost:4105",
   media: process.env.MEDIA_SERVICE_URL || "http://localhost:4106",
+  settings: process.env.SETTINGS_SERVICE_URL || "http://localhost:4107",
   catalog: process.env.CATALOG_SERVICE_URL || "http://localhost:4110",
   inventory: process.env.INVENTORY_SERVICE_URL || "http://localhost:4111",
   order: process.env.ORDER_SERVICE_URL || "http://localhost:4112",
@@ -62,13 +63,13 @@ const proxyHeaders = (req) => {
   return headers;
 };
 
-const proxyTo = (upstream) => async (req, res, next) => {
+const proxyTo = (upstream, targetPrefix = "") => async (req, res, next) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Number(process.env.PROXY_TIMEOUT_MS || 10000));
 
   try {
     const hasBody = !["GET", "HEAD"].includes(req.method) && req.body !== undefined;
-    const response = await fetch(`${upstream}${req.url}`, {
+    const response = await fetch(`${upstream}${targetPrefix}${req.url}`, {
       method: req.method,
       headers: proxyHeaders(req),
       body: hasBody ? JSON.stringify(req.body) : undefined,
@@ -95,11 +96,12 @@ const proxyTo = (upstream) => async (req, res, next) => {
 const routes = [
   ["/api/v1/auth", upstreams.auth],
   ["/api/v1/users", upstreams.user],
-  ["/api/v1/rbac", upstreams.rbacAudit],
-  ["/api/v1/audit", upstreams.rbacAudit],
+  ["/api/v1/rbac", upstreams.rbacAudit, "/rbac"],
+  ["/api/v1/audit", upstreams.rbacAudit, "/audit"],
   ["/api/v1/notifications", upstreams.notification],
   ["/api/v1/payments", upstreams.payment],
   ["/api/v1/media", upstreams.media],
+  ["/api/v1/settings", upstreams.settings],
   ["/api/v1/catalog", upstreams.catalog],
   ["/api/v1/inventory", upstreams.inventory],
   ["/api/v1/orders", upstreams.order],
@@ -118,8 +120,8 @@ router.use("/api/v1", (req, res, next) => {
   next();
 });
 
-routes.forEach(([path, upstream]) => {
-  router.use(path, proxyTo(upstream));
+routes.forEach(([path, upstream, targetPrefix]) => {
+  router.use(path, proxyTo(upstream, targetPrefix));
 });
 
 router.get("/", (_req, res) => {
@@ -127,7 +129,7 @@ router.get("/", (_req, res) => {
     service: "api-gateway",
     purpose: "Single frontend entrypoint and future BFF layer.",
     upstreams,
-    routes: routes.map(([path, upstream]) => ({ path, upstream })),
+    routes: routes.map(([path, upstream, targetPrefix]) => ({ path, upstream, targetPrefix })),
   });
 });
 

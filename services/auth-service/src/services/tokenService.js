@@ -19,9 +19,13 @@ const assertAuthConfig = () => {
 };
 
 const createAccessToken = (user) =>
-  jwt.sign({ id: user.id, role: user.role }, requireEnv("JWT_SECRET"), {
+  jwt.sign(
+    { sub: user.id, id: user.id, email: user.email, name: user.name, role: user.role },
+    requireEnv("JWT_SECRET"),
+    {
     expiresIn: getEnv("ACCESS_TOKEN_EXPIRES_IN", "15m"),
-  });
+    }
+  );
 
 const createRefreshToken = async ({ userId, req }) => {
   const token = crypto.randomBytes(48).toString("hex");

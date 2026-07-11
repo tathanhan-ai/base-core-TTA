@@ -8,11 +8,14 @@ Workspace này tách từ hệ thống An Gia Green và đang được chuẩn h
 | Thành phần | Trạng thái | Có thể dùng ngay |
 | --- | --- | --- |
 | `api-gateway` | Functional trong môi trường development | Proxy `/api/v1/*` đến các service đang chạy |
-| `auth-service` | Functional v1, lưu MongoDB | Register, login, refresh, logout, `/me`, reset password |
+| `auth-service` | Functional v1, lưu MongoDB | Auth, session, password reset, account status admin |
+| `user-service` | Functional v1, lưu MongoDB | Profile, address, favorite, saved payment method |
+| `rbac-audit-service` | Functional v1, lưu MongoDB | Role, permission assignment/check và audit log |
+| `settings-service` | Functional v1, lưu MongoDB | Public settings, SEO, contact và feature flags theo project |
 | `notification-service` | Partial | Gửi OTP reset password bằng console hoặc SMTP |
 | `backend-core` | Functional | Express bootstrap, validation, errors, health/readiness, MongoDB |
-| `contracts`, `api-client`, `web-auth` | Functional cho auth | Type, HTTP client và access/refresh token store |
-| Các service còn lại | Scaffold | Chỉ có health, manifest và `legacy-src`; chưa có nghiệp vụ hoàn chỉnh |
+| `contracts`, `api-client`, `web-auth` | Functional cho v1 core | Auth/User/RBAC/Settings clients, types và token store |
+| Các domain service còn lại | Scaffold | Chỉ có health, manifest và `legacy-src`; chưa có nghiệp vụ hoàn chỉnh |
 
 Không xem `GET /health`, manifest hoặc code trong `legacy-src` là bằng chứng một
 service đã sẵn sàng production.
@@ -21,12 +24,11 @@ service đã sẵn sàng production.
 
 ```text
 Frontend/mobile
-  -> http://localhost:4100/api/v1/auth/*
+  -> http://localhost:4100/api/v1/{auth,users,rbac,audit,settings}/*
   -> api-gateway
-  -> auth-service
-  -> MongoDB auth_service
-  -> notification-service (khi gửi OTP)
-  -> console development hoặc SMTP production
+  -> auth/user/rbac-audit/settings service
+  -> MongoDB riêng của từng service
+  -> notification-service khi auth gửi OTP
 ```
 
 Frontend chỉ gọi gateway. Không cấu hình frontend gọi trực tiếp port của từng service.
@@ -42,6 +44,7 @@ Frontend chỉ gọi gateway. Không cấu hình frontend gọi trực tiếp po
 | [`docs/CROSS_PROJECT_REUSE_GUIDE.md`](docs/CROSS_PROJECT_REUSE_GUIDE.md) | Ma trận tái sử dụng giữa các loại dự án |
 | [`docs/MIGRATION_MAP.md`](docs/MIGRATION_MAP.md) | Nguồn legacy và đích migrate |
 | [`docs/DIRECTORY_VERSION_PLAN.md`](docs/DIRECTORY_VERSION_PLAN.md) | Cấu trúc thư mục và roadmap phiên bản |
+| [`docs/V1_CORE_IMPLEMENTATION_REPORT.md`](docs/V1_CORE_IMPLEMENTATION_REPORT.md) | Những thay đổi và bằng chứng QA của v1 core |
 
 ## Yêu cầu môi trường
 
@@ -56,9 +59,10 @@ Tại thư mục gốc:
 ```powershell
 npm install
 npm run check
-docker compose up -d --build mongo notification-service auth-service api-gateway
+docker compose up -d --build mongo notification-service auth-service user-service rbac-audit-service settings-service api-gateway
 docker compose ps
 npm run smoke:auth
+npm run smoke:core
 ```
 
 Các địa chỉ chính:

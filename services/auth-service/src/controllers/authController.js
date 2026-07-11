@@ -2,9 +2,12 @@ const crypto = require("crypto");
 const {
   AppError,
   asyncHandler,
+  escapeRegex,
   getEnv,
   getNumberEnv,
+  getPagination,
   requireEnv,
+  toPaginatedResponse,
 } = require("@internal/backend-core");
 const { sendPasswordResetOtp } = require("../clients/notificationClient");
 const PasswordResetRequest = require("../models/PasswordResetRequest");
@@ -105,6 +108,42 @@ const me = asyncHandler(async (req, res) => {
   res.json(toSafeUser(req.user));
 });
 
+const adminListUsers = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req.query);
+  const filter = {};
+
+  if (req.query.status) filter.status = req.query.status;
+  if (req.query.search) {
+    const search = escapeRegex(req.query.search);
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } },
+    ];
+  }
+
+  const [users, total] = await Promise.all([
+    User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    User.countDocuments(filter),
+  ]);
+  res.json(toPaginatedResponse(users.map(toSafeUser), { page, limit }, total));
+});
+
+const adminUpdateStatus = asyncHandler(async (req, res) => {
+  if (req.params.userId === req.user.id && req.body.status !== "active") {
+    throw new AppError("You cannot lock or disable your own account", 409, "SELF_STATUS_CHANGE");
+  }
+
+  const user = await User.findOneAndUpdate(
+    { id: req.params.userId },
+    { $set: { status: req.body.status } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+
+  if (user.status !== "active") await revokeAllUserTokens(user.id);
+  res.json(toSafeUser(user));
+});
+
 const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
   const cooldownSeconds = Math.max(1, getNumberEnv("OTP_RESEND_COOLDOWN_SECONDS", 30));
@@ -192,7 +231,9 @@ const resetPassword = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  adminListUsers,
   adminLogin,
+  adminUpdateStatus,
   forgotPassword,
   login,
   logout,

@@ -8,12 +8,13 @@ và quyền sở hữu dữ liệu riêng; frontend chỉ truy cập chúng qua 
 | Service | Port | Trạng thái hiện tại | Dữ liệu/chức năng sở hữu |
 | --- | ---: | --- | --- |
 | `api-gateway` | 4100 | Functional development | Proxy `/api/v1/*`, request id, chặn route internal |
-| `auth-service` | 4101 | Functional v1 | Credential, JWT, refresh token, password reset |
-| `user-service` | 4102 | Scaffold | Profile, address, favorite và user admin dự kiến |
-| `rbac-audit-service` | 4103 | Scaffold | Role, permission và audit dự kiến |
+| `auth-service` | 4101 | Functional v1 | Credential, JWT, refresh token, password reset, account status |
+| `user-service` | 4102 | Functional v1 | Profile, address, favorite, saved payment method |
+| `rbac-audit-service` | 4103 | Functional v1 | Role, permission assignment/check và audit log |
 | `notification-service` | 4104 | Partial | OTP reset password; in-app notification chưa migrate |
 | `payment-service` | 4105 | Scaffold | Payment provider dự kiến |
 | `media-service` | 4106 | Scaffold | Upload và metadata dự kiến |
+| `settings-service` | 4107 | Functional v1 | Settings, SEO, contact và feature flags theo project |
 | `catalog-service` | 4110 | Scaffold | Product, category, review dự kiến |
 | `inventory-service` | 4111 | Scaffold | Stock và reservation dự kiến |
 | `order-service` | 4112 | Scaffold | Cart và order dự kiến |
@@ -32,8 +33,9 @@ nghiệp vụ đủ để tích hợp vào ứng dụng.
 Chạy auth stack đã được kiểm chứng:
 
 ```powershell
-docker compose up -d --build mongo notification-service auth-service api-gateway
+docker compose up -d --build mongo notification-service auth-service user-service rbac-audit-service settings-service api-gateway
 npm run smoke:auth
+npm run smoke:core
 ```
 
 Chạy toàn bộ scaffold để kiểm tra boot:

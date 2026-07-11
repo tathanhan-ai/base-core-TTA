@@ -42,9 +42,10 @@ export type PublishStatus = "draft" | "published" | "hidden" | "archived";
 
 export type Address = {
   id?: string;
+  label?: string;
   name: string;
   phone: string;
-  address?: string;
+  address: string;
   detailAddress?: string;
   city: string;
   district: string;
@@ -121,4 +122,82 @@ export type PasswordResetRequest = {
 
 export type MessageResponse = {
   message: string;
+};
+
+export type SavedPaymentMethod = {
+  id: string;
+  type: "cod" | "bank" | "card" | "wallet" | string;
+  label: string;
+  provider?: string;
+  last4?: string;
+  isDefault: boolean;
+};
+
+export type UserProfile = {
+  userId: string;
+  email?: string;
+  name: string;
+  phone?: string;
+  avatar?: string;
+  locale?: string;
+  timezone?: string;
+  addresses: Address[];
+  favoriteProductIds: string[];
+  paymentMethods: SavedPaymentMethod[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RbacRole = {
+  id: string;
+  key: string;
+  name: string;
+  description?: string;
+  permissionKeys: string[];
+  system: boolean;
+};
+
+export type EffectivePermissions = {
+  userId: string;
+  roles: string[];
+  permissionKeys: string[];
+};
+
+export type PermissionCheckResponse = EffectivePermissions & {
+  permission: string;
+  allowed: boolean;
+};
+
+export type AuditLog = {
+  id: string;
+  actorId?: string;
+  action: string;
+  resource: string;
+  resourceId?: string;
+  metadata?: Record<string, unknown>;
+  requestId?: string;
+  ip?: string;
+  createdAt: string;
+};
+
+export type ProjectSettings = {
+  projectId: string;
+  siteName: string;
+  logoUrl?: string;
+  faviconUrl?: string;
+  locales: string[];
+  defaultLocale: string;
+  seo: {
+    title?: string;
+    description?: string;
+    keywords: string[];
+  };
+  contact: {
+    email?: string;
+    phone?: string;
+    address?: string;
+  };
+  socialLinks: Record<string, string>;
+  features: Record<string, boolean>;
+  updatedAt: string;
 };

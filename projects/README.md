@@ -8,9 +8,9 @@ documentation và deployment.
 
 | Project | Type | Feature chính | Ghi chú runtime |
 | --- | --- | --- | --- |
-| `my-app` | `basic-site` | settings, content, media | Các service này vẫn đang scaffold/chưa tạo; auth đang tắt |
-| `anti-scam` | `anti-scam` | auth, RBAC, audit, content, media, notification, jobs, extension | Chỉ auth và OTP notification hiện chạy thật |
-| `projectos` | `admin-dashboard` | auth, RBAC, audit, media, notification | Chỉ auth và OTP notification hiện chạy thật |
+| `my-app` | `basic-site` | settings, content, media | Settings đã functional; content/media vẫn scaffold; auth đang tắt |
+| `anti-scam` | `anti-scam` | auth, RBAC, audit, content, media, notification, jobs, extension | Auth/User/RBAC/Audit/Settings chạy thật; các domain/extension còn thiếu |
+| `projectos` | `admin-dashboard` | auth, RBAC, audit, media, notification | Auth/User/RBAC/Audit/Settings chạy thật; media/in-app notification còn thiếu |
 
 Feature bật trong JSON thể hiện nhu cầu của dự án, không có nghĩa service tương ứng đã
 được triển khai hoàn chỉnh.
@@ -73,12 +73,12 @@ cần trong tương lai.
 | --- | --- | --- |
 | `auth` | gateway + auth + MongoDB | Functional development |
 | `notification` | notification-service | Partial, chỉ OTP email |
-| `rbac`, `audit` | rbac-audit-service | Scaffold |
+| `rbac`, `audit` | rbac-audit-service | Functional development |
 | `content` | content-service | Scaffold |
 | `media` | media-service | Scaffold |
 | `commerce` | catalog, inventory, order, promotion, payment | Scaffold |
 | `booking` | booking-service | Scaffold |
-| `settings` | settings-service | Chưa tạo |
+| `settings` | settings-service | Functional development |
 | `jobs` | worker-service | Chưa tạo |
 | `extension` | extension-service | Chưa tạo |
 | `realtime` | notification/realtime adapter | Chưa tạo |
@@ -129,8 +129,9 @@ môi trường deploy.
 Project chỉ cần auth:
 
 ```powershell
-docker compose up -d --build mongo notification-service auth-service api-gateway
+docker compose up -d --build mongo notification-service auth-service user-service rbac-audit-service settings-service api-gateway
 npm run smoke:auth
+npm run smoke:core
 ```
 
 Không cần chạy catalog/order/booking nếu project không bật các domain đó.
