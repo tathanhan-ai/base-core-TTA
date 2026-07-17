@@ -3,6 +3,7 @@ const toSafeUser = (user) => {
   delete value.password;
   delete value.__v;
   delete value._id;
+  delete value.tokenVersion;
   return value;
 };
 

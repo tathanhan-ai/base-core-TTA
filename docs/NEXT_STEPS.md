@@ -10,6 +10,9 @@
 - RBAC/Audit v1: role, assignment, permission check và audit log.
 - Settings v1: public project settings, SEO, contact và feature flags.
 - Contracts, API clients và smoke test cho v1 core.
+- Production Compose: secret bắt buộc, Mongo authentication/replica set và port isolation.
+- Access-token revocation tức thời qua `tokenVersion` + internal introspection.
+- RBAC mutation/audit transaction, Settings project scope, super-admin CLI và Core CI.
 
 ## Bước tiếp theo: v1.0-content
 
@@ -26,11 +29,11 @@
 - Worker/extension/realtime thuộc mốc `v1.1`.
 - Multi-tenant sâu và event bus thuộc `v2.0` khi có nhu cầu thực tế.
 
-## Production gate còn lại
+## Deployment gate còn lại
 
-- Thay placeholder JWT/internal token và SMTP credentials.
-- MongoDB authentication, backup và migration strategy.
-- HTTPS ingress; không expose trực tiếp port service nội bộ.
+- Nạp secret/SMTP credentials thật từ secret manager.
+- Backup/restore drill và migration strategy trên hạ tầng thật.
+- HTTPS ingress và production CORS theo domain thật.
 - Shared rate-limit store khi chạy nhiều auth replica.
 - Centralized logs/metrics/tracing và graceful shutdown.
 - Staging UAT trước khi gọi là production-ready.

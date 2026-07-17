@@ -5,7 +5,7 @@ Workspace này tách từ hệ thống An Gia Green và đang được chuẩn h
 
 ## Trạng thái hiện tại
 
-- Root package: `0.2.0`.
+- Root package: `0.3.0`.
 - Roadmap: `v1.0-core` đã sẵn sàng cho development/integration; bước tiếp theo là `v1.0-content`.
 
 | Thành phần | Trạng thái | Có thể dùng ngay |
@@ -48,6 +48,7 @@ Frontend chỉ gọi gateway. Không cấu hình frontend gọi trực tiếp po
 | [`docs/MIGRATION_MAP.md`](docs/MIGRATION_MAP.md) | Nguồn legacy và đích migrate |
 | [`docs/DIRECTORY_VERSION_PLAN.md`](docs/DIRECTORY_VERSION_PLAN.md) | Cấu trúc thư mục và roadmap phiên bản |
 | [`docs/V1_CORE_IMPLEMENTATION_REPORT.md`](docs/V1_CORE_IMPLEMENTATION_REPORT.md) | Những thay đổi và bằng chứng QA của v1 core |
+| [`docs/PRODUCTION_HARDENING_REPORT.md`](docs/PRODUCTION_HARDENING_REPORT.md) | Sáu remediation bảo mật và bằng chứng production-stack QA |
 
 ## Yêu cầu môi trường
 
@@ -82,6 +83,28 @@ Dừng container nhưng giữ dữ liệu MongoDB:
 
 ```powershell
 docker compose down
+```
+
+## Chạy cấu hình production
+
+```powershell
+Copy-Item .env.production.example .env.production
+# Điền secret ngẫu nhiên thật trong .env.production
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Production override bật MongoDB authentication, replica-set keyfile và không publish
+Mongo/Auth/User/RBAC/Notification/Settings. Chỉ Gateway được mở ra host.
+
+Tạo hoặc nâng cấp super admin bằng CLI chạy một lần:
+
+```powershell
+docker compose exec `
+  -e SUPER_ADMIN_EMAIL=admin@example.com `
+  -e SUPER_ADMIN_PASSWORD='a-long-random-password' `
+  -e SUPER_ADMIN_NAME='Platform Admin' `
+  -e SUPER_ADMIN_PROJECT_IDS='my-app,anti-scam,projectos' `
+  auth-service npm run bootstrap:super-admin
 ```
 
 ## Kế thừa cho một dự án mới
@@ -204,8 +227,10 @@ HTTP client/contract, thêm kiểm tra rồi mới cho frontend dùng route mớ
 
 ## Production gate
 
-Trước production cần nạp JWT/internal secret ngẫu nhiên từ environment, bật MongoDB
-authentication và backup, dùng HTTPS/reverse proxy, không publish port service nội bộ,
-SMTP thật, CORS production và shared rate-limit store khi auth chạy nhiều replica.
-Tài khoản bị khóa hiện revoke refresh token ngay; access token đã cấp còn hiệu lực tối đa
-15 phút. Bổ sung token version hoặc introspection nếu production cần revoke tức thời.
+Repo đã có production override với secret bắt buộc, MongoDB authentication + replica set,
+port isolation, token introspection, project authorization và transaction cho RBAC/audit.
+GitHub Actions dựng production stack sạch và chạy smoke test trên mỗi push/PR.
+
+Hạ tầng triển khai thật vẫn phải cung cấp HTTPS/reverse proxy, backup ngoài máy chủ,
+SMTP production, CORS đúng domain, monitoring và shared rate-limit store nếu chạy nhiều
+Auth replica. Đây là deployment gate, không phải giá trị nên commit vào repo.

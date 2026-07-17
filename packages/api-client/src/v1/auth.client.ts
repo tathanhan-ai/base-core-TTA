@@ -54,4 +54,6 @@ export const createAuthClient = (api: ApiClient, tokenStore?: TokenStore) => ({
   },
   adminUpdateStatus: (userId: string, status: "active" | "locked" | "disabled") =>
     api.patch<SafeUser>(`/api/v1/auth/admin/users/${userId}/status`, { status }),
+  adminUpdateAccess: (userId: string, role: string, projectIds: string[]) =>
+    api.patch<SafeUser>(`/api/v1/auth/admin/users/${userId}/access`, { role, projectIds }),
 });

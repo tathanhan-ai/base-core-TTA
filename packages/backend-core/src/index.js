@@ -74,11 +74,37 @@ const authenticateJwt = asyncHandler(async (req, _res, next) => {
     throw new AppError("Authentication token has no user id", 401, "AUTH_TOKEN_INVALID");
   }
 
+  if (getEnv("AUTH_INTROSPECTION_ENABLED") === "true") {
+    let response;
+    try {
+      response = await fetch(`${requireEnv("AUTH_SERVICE_URL")}/internal/introspect`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-internal-token": requireEnv("INTERNAL_SERVICE_TOKEN"),
+        },
+        signal: AbortSignal.timeout(getNumberEnv("AUTH_INTROSPECTION_TIMEOUT_MS", 2000)),
+      });
+    } catch {
+      throw new AppError("Authentication service is unavailable", 503, "AUTH_SERVICE_UNAVAILABLE");
+    }
+    if (!response.ok) {
+      const status = response.status === 403 ? 403 : 401;
+      throw new AppError(
+        status === 403 ? "Account is locked or disabled" : "Authentication token is invalid",
+        status,
+        status === 403 ? "ACCOUNT_INACTIVE" : "AUTH_TOKEN_INVALID"
+      );
+    }
+  }
+
   req.auth = {
     id: String(userId),
     email: decoded.email ? String(decoded.email) : undefined,
     name: decoded.name ? String(decoded.name) : undefined,
     role: decoded.role ? String(decoded.role) : undefined,
+    projectIds: Array.isArray(decoded.projectIds) ? decoded.projectIds.map(String) : [],
+    tokenVersion: Number(decoded.tokenVersion) || 0,
   };
   next();
 });

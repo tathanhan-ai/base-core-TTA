@@ -12,6 +12,15 @@ const { projectIdSchema, settingsUpdateSchema } = require("./validation");
 
 const router = express.Router();
 
+const requireProjectAccess = (req, _res, next) => {
+  const projectId = resolveProjectId(req);
+  if (!req.auth.projectIds.includes(projectId)) {
+    return next(new AppError("You do not have access to this project", 403, "PROJECT_FORBIDDEN"));
+  }
+  req.projectId = projectId;
+  next();
+};
+
 const resolveProjectId = (req) => {
   const result = projectIdSchema.safeParse(req.get("x-project-id") || getEnv("PROJECT_ID", "default"));
   if (!result.success) {
@@ -90,9 +99,10 @@ router.put(
   "/admin",
   authenticateJwt,
   requireRoles("admin", "super_admin"),
+  requireProjectAccess,
   validateRequest({ body: settingsUpdateSchema }),
   asyncHandler(async (req, res) => {
-    const projectId = resolveProjectId(req);
+    const projectId = req.projectId;
     const current = await provisionSettings(projectId);
     const locales = req.body.locales || current.locales;
     const defaultLocale = req.body.defaultLocale || current.defaultLocale;

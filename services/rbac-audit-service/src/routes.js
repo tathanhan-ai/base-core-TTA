@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const { z } = require("zod");
 const {
   AppError,
@@ -79,15 +80,18 @@ const findAccess = async (userId) => {
     : [];
   return { roles, permissionKeys: [...new Set(roles.flatMap((role) => role.permissionKeys))] };
 };
-const writeAudit = (req, action, resource, resourceId, metadata = {}) => AuditLog.create({
+const auditRecord = (req, action, resource, resourceId, metadata = {}) => ({
   actorId: actorId(req), action, resource, resourceId, metadata,
   requestId: req.get("x-request-id") || undefined, ip: req.ip,
 });
-const writeAuditBestEffort = async (...args) => {
+const withTransaction = async (work) => {
+  const session = await mongoose.startSession();
   try {
-    await writeAudit(...args);
-  } catch (error) {
-    console.error("Audit write failed", error);
+    let result;
+    await session.withTransaction(async () => { result = await work(session); });
+    return result;
+  } finally {
+    await session.endSession();
   }
 };
 const preventSystemRoleChange = (req, _res, next) => {
@@ -113,26 +117,37 @@ router.get("/rbac/roles/:key", ...admin, validateRequest({ params: keyParams }),
   res.json(serializeRole(role));
 }));
 router.post("/rbac/roles", ...admin, validateRequest({ body: roleBody }), preventSystemRoleChange, asyncHandler(async (req, res) => {
-  if (await Role.exists({ key: req.body.key })) {
-    throw new AppError("Role key already exists", 409, "ROLE_EXISTS");
-  }
-  const role = await Role.create(req.validated.body);
-  await writeAuditBestEffort(req, "role.create", "role", role.key, { role: role.toObject() });
+  const role = await withTransaction(async (session) => {
+    if (await Role.exists({ key: req.body.key }).session(session)) {
+      throw new AppError("Role key already exists", 409, "ROLE_EXISTS");
+    }
+    const [created] = await Role.create([req.validated.body], { session });
+    await AuditLog.create([auditRecord(req, "role.create", "role", created.key, { role: created.toObject() })], { session });
+    return created;
+  });
   res.status(201).json(serializeRole(role));
 }));
 router.put("/rbac/roles/:key", ...admin, validateRequest({ params: keyParams, body: roleUpdate }), preventSystemRoleChange, asyncHandler(async (req, res) => {
-  const role = await Role.findOneAndUpdate({ key: req.validated.params.key }, req.validated.body, { returnDocument: "after", runValidators: true }).lean();
-  if (!role) throw new AppError("Role not found", 404);
-  await writeAuditBestEffort(req, "role.update", "role", role.key, req.validated.body);
+  const role = await withTransaction(async (session) => {
+    const updated = await Role.findOneAndUpdate(
+      { key: req.validated.params.key }, req.validated.body,
+      { returnDocument: "after", runValidators: true, session }
+    ).lean();
+    if (!updated) throw new AppError("Role not found", 404);
+    await AuditLog.create([auditRecord(req, "role.update", "role", updated.key, req.validated.body)], { session });
+    return updated;
+  });
   res.json(serializeRole(role));
 }));
 router.delete("/rbac/roles/:key", ...admin, validateRequest({ params: keyParams }), asyncHandler(async (req, res) => {
-  const role = await Role.findOne({ key: req.validated.params.key });
-  if (!role) throw new AppError("Role not found", 404);
-  if (role.system) throw new AppError("System roles cannot be deleted", 409);
-  await UserRole.updateMany({ roleKeys: role.key }, { $pull: { roleKeys: role.key } });
-  await role.deleteOne();
-  await writeAuditBestEffort(req, "role.delete", "role", role.key);
+  await withTransaction(async (session) => {
+    const role = await Role.findOne({ key: req.validated.params.key }).session(session);
+    if (!role) throw new AppError("Role not found", 404);
+    if (role.system) throw new AppError("System roles cannot be deleted", 409);
+    await UserRole.updateMany({ roleKeys: role.key }, { $pull: { roleKeys: role.key } }, { session });
+    await role.deleteOne({ session });
+    await AuditLog.create([auditRecord(req, "role.delete", "role", role.key)], { session });
+  });
   res.status(204).end();
 }));
 
@@ -158,10 +173,16 @@ router.get("/rbac/users/:userId/roles", ...admin, validateRequest({ params: user
 router.put("/rbac/users/:userId/roles", ...admin, validateRequest({ params: userParams, body: assignmentBody }), asyncHandler(async (req, res) => {
   const { userId } = req.validated.params;
   const roleKeys = [...new Set(req.validated.body.roles)];
-  const count = await Role.countDocuments({ key: { $in: roleKeys } });
-  if (count !== new Set(roleKeys).size) throw new AppError("One or more roles do not exist", 400);
-  const assignment = await UserRole.findOneAndUpdate({ userId }, { roleKeys, assignedBy: actorId(req) }, { upsert: true, returnDocument: "after", runValidators: true }).lean();
-  await writeAuditBestEffort(req, "user_roles.set", "user", userId, { roleKeys: assignment.roleKeys });
+  const assignment = await withTransaction(async (session) => {
+    const count = await Role.countDocuments({ key: { $in: roleKeys } }).session(session);
+    if (count !== roleKeys.length) throw new AppError("One or more roles do not exist", 400);
+    const updated = await UserRole.findOneAndUpdate(
+      { userId }, { roleKeys, assignedBy: actorId(req) },
+      { upsert: true, returnDocument: "after", runValidators: true, session }
+    ).lean();
+    await AuditLog.create([auditRecord(req, "user_roles.set", "user", userId, { roleKeys: updated.roleKeys })], { session });
+    return updated;
+  });
   const access = await findAccess(userId);
   res.json({ userId, roles: access.roles.map((role) => role.key), permissionKeys: access.permissionKeys });
 }));

@@ -344,7 +344,7 @@ Gateway chịu trách nhiệm prefix version.
 
 | Loại | Cách version |
 | --- | --- |
-| Root platform | `package.json` version: `0.1.0`, `0.2.0`, `1.0.0` |
+| Root platform | `package.json` version: `0.1.0`, `0.2.0`, `0.3.0`, `1.0.0` |
 | Service API | URL prefix `/api/v1` |
 | Contracts | `packages/contracts/src/v1` |
 | API client | `packages/api-client/src/v1` |

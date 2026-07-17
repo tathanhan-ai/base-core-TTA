@@ -21,6 +21,8 @@ const userSchema = new mongoose.Schema(
       default: "active",
       index: true,
     },
+    projectIds: { type: [String], default: [] },
+    tokenVersion: { type: Number, default: 0, min: 0, select: false },
   },
   { timestamps: true }
 );

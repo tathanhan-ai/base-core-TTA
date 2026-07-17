@@ -20,7 +20,15 @@ const assertAuthConfig = () => {
 
 const createAccessToken = (user) =>
   jwt.sign(
-    { sub: user.id, id: user.id, email: user.email, name: user.name, role: user.role },
+    {
+      sub: user.id,
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      projectIds: user.projectIds || [],
+      tokenVersion: user.tokenVersion || 0,
+    },
     requireEnv("JWT_SECRET"),
     {
     expiresIn: getEnv("ACCESS_TOKEN_EXPIRES_IN", "15m"),
@@ -74,7 +82,7 @@ const rotateRefreshToken = async ({ refreshToken, req }) => {
     throw new AppError("Refresh token is invalid or expired", 401, "REFRESH_TOKEN_INVALID");
   }
 
-  const user = await User.findOne({ id: storedToken.userId });
+  const user = await User.findOne({ id: storedToken.userId }).select("+tokenVersion");
   if (!user || user.status !== "active") {
     throw new AppError("User is not active", 401, "AUTH_USER_INACTIVE");
   }

@@ -1,0 +1,105 @@
+services:
+  mongo-keyfile-init:
+    image: alpine:3.20
+    environment:
+      MONGO_REPLICA_SET_KEY: ${MONGO_REPLICA_SET_KEY:?MONGO_REPLICA_SET_KEY is required}
+    command: ["sh", "-c", "umask 077 && printf '%s' \"$$MONGO_REPLICA_SET_KEY\" > /keyfile/mongo-keyfile && chown 999:999 /keyfile/mongo-keyfile && chmod 400 /keyfile/mongo-keyfile"]
+    volumes:
+      - mongo_keyfile:/keyfile
+    restart: "no"
+
+  mongo:
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?MONGO_ROOT_USERNAME is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
+    ports: !reset []
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/keyfile/mongo-keyfile"]
+    depends_on:
+      mongo-keyfile-init:
+        condition: service_completed_successfully
+    volumes:
+      - mongo_keyfile:/keyfile:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u $$MONGO_INITDB_ROOT_USERNAME -p $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval \"try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }\" | grep 1"]
+
+  api-gateway:
+    environment:
+      NODE_ENV: production
+    ports: !override
+      - "4100:4100"
+
+  auth-service:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/auth_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+
+  user-service:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/user_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+
+  rbac-audit-service:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/rbac_audit_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+
+  notification-service:
+    environment:
+      NODE_ENV: production
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/notification_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+
+  settings-service:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+      ALLOWED_PROJECT_IDS: ${ALLOWED_PROJECT_IDS:?ALLOWED_PROJECT_IDS is required}
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/settings_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+
+  catalog-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/catalog_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  inventory-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/inventory_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  order-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/order_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  promotion-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/promotion_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  loyalty-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/loyalty_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  booking-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/booking_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  content-service:
+    environment:
+      MONGO_URI: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/content_service?replicaSet=rs0&authSource=admin
+    ports: !reset []
+  payment-service:
+    ports: !reset []
+  media-service:
+    ports: !reset []
+
+volumes:
+  mongo_keyfile:

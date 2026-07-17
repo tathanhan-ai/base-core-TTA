@@ -1,9 +1,10 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { getNumberEnv, validateRequest } = require("@internal/backend-core");
+const { getNumberEnv, requireInternalService, validateRequest } = require("@internal/backend-core");
 const {
   adminListUsers,
   adminLogin,
+  adminUpdateAccess,
   adminUpdateStatus,
   forgotPassword,
   login,
@@ -16,6 +17,7 @@ const {
 const { protect, requireRole } = require("./middlewares/authMiddleware");
 const {
   accountStatusSchema,
+  accountAccessSchema,
   adminUsersQuerySchema,
   forgotPasswordSchema,
   loginSchema,
@@ -60,12 +62,15 @@ const manifest = {
     "GET /me",
     "GET /admin/users",
     "PATCH /admin/users/:userId/status",
+    "PATCH /admin/users/:userId/access",
+    "POST /internal/introspect",
   ],
   dependencies: ["MongoDB", "notification-service for password reset delivery"],
 };
 
 router.get("/", (_req, res) => res.json(manifest));
 router.get("/manifest", (_req, res) => res.json(manifest));
+router.post("/internal/introspect", requireInternalService, protect, (_req, res) => res.status(204).end());
 router.post("/register", authLimiter, validateRequest({ body: registerSchema }), register);
 router.post("/login", authLimiter, validateRequest({ body: loginSchema }), login);
 router.post("/admin/login", authLimiter, validateRequest({ body: loginSchema }), adminLogin);
@@ -97,6 +102,13 @@ router.patch(
   requireRole("admin", "super_admin"),
   validateRequest({ params: userIdParamsSchema, body: accountStatusSchema }),
   adminUpdateStatus
+);
+router.patch(
+  "/admin/users/:userId/access",
+  protect,
+  requireRole("super_admin"),
+  validateRequest({ params: userIdParamsSchema, body: accountAccessSchema }),
+  adminUpdateAccess
 );
 
 module.exports = router;

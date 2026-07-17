@@ -2,10 +2,16 @@ services:
   mongo:
     image: mongo:6.0
     container_name: internal_microservices_mongo
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
-      - "27018:27017"
+      - "127.0.0.1:27018:27017"
     volumes:
       - microservices_mongo:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }\" | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   api-gateway:
     build:
@@ -42,7 +48,7 @@ services:
     environment:
       - PORT=4101
       - SERVICE_NAME=auth-service
-      - MONGO_URI=mongodb://mongo:27017/auth_service
+      - MONGO_URI=mongodb://mongo:27017/auth_service?replicaSet=rs0
       - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
       - ACCESS_TOKEN_EXPIRES_IN=15m
       - REFRESH_TOKEN_EXPIRES_DAYS=30
@@ -51,7 +57,7 @@ services:
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104
       - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
     ports:
-      - "4101:4101"
+      - "127.0.0.1:4101:4101"
     depends_on:
       - mongo
       - notification-service
@@ -65,8 +71,11 @@ services:
     environment:
       - PORT=4102
       - SERVICE_NAME=user-service
-      - MONGO_URI=mongodb://mongo:27017/user_service
+      - MONGO_URI=mongodb://mongo:27017/user_service?replicaSet=rs0
       - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
+      - AUTH_SERVICE_URL=http://auth-service:4101
+      - AUTH_INTROSPECTION_ENABLED=true
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
     ports:
       - "127.0.0.1:4102:4102"
     depends_on:
@@ -81,9 +90,11 @@ services:
     environment:
       - PORT=4103
       - SERVICE_NAME=rbac-audit-service
-      - MONGO_URI=mongodb://mongo:27017/rbac_audit_service
+      - MONGO_URI=mongodb://mongo:27017/rbac_audit_service?replicaSet=rs0
       - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
       - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
+      - AUTH_SERVICE_URL=http://auth-service:4101
+      - AUTH_INTROSPECTION_ENABLED=true
     ports:
       - "127.0.0.1:4103:4103"
     depends_on:
@@ -98,12 +109,12 @@ services:
     environment:
       - PORT=4104
       - SERVICE_NAME=notification-service
-      - MONGO_URI=mongodb://mongo:27017/notification_service
+      - MONGO_URI=mongodb://mongo:27017/notification_service?replicaSet=rs0
       - INTERNAL_SERVICE_TOKEN=replace-with-a-shared-internal-token
       - MAIL_PROVIDER=console
       - MAIL_APP_NAME=Internal Platform
     ports:
-      - "4104:4104"
+      - "127.0.0.1:4104:4104"
     depends_on:
       - mongo
 
@@ -117,7 +128,7 @@ services:
       - PORT=4105
       - SERVICE_NAME=payment-service
     ports:
-      - "4105:4105"
+      - "127.0.0.1:4105:4105"
 
   media-service:
     build:
@@ -129,7 +140,7 @@ services:
       - PORT=4106
       - SERVICE_NAME=media-service
     ports:
-      - "4106:4106"
+      - "127.0.0.1:4106:4106"
 
   settings-service:
     build:
@@ -140,8 +151,11 @@ services:
     environment:
       - PORT=4107
       - SERVICE_NAME=settings-service
-      - MONGO_URI=mongodb://mongo:27017/settings_service
+      - MONGO_URI=mongodb://mongo:27017/settings_service?replicaSet=rs0
       - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
+      - AUTH_SERVICE_URL=http://auth-service:4101
+      - AUTH_INTROSPECTION_ENABLED=true
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
       - PROJECT_ID=default
       - ALLOWED_PROJECT_IDS=default,core-smoke
       - DEFAULT_SITE_NAME=Internal Platform
@@ -159,9 +173,9 @@ services:
     environment:
       - PORT=4110
       - SERVICE_NAME=catalog-service
-      - MONGO_URI=mongodb://mongo:27017/catalog_service
+      - MONGO_URI=mongodb://mongo:27017/catalog_service?replicaSet=rs0
     ports:
-      - "4110:4110"
+      - "127.0.0.1:4110:4110"
     depends_on:
       - mongo
 
@@ -174,9 +188,9 @@ services:
     environment:
       - PORT=4111
       - SERVICE_NAME=inventory-service
-      - MONGO_URI=mongodb://mongo:27017/inventory_service
+      - MONGO_URI=mongodb://mongo:27017/inventory_service?replicaSet=rs0
     ports:
-      - "4111:4111"
+      - "127.0.0.1:4111:4111"
     depends_on:
       - mongo
 
@@ -189,7 +203,7 @@ services:
     environment:
       - PORT=4112
       - SERVICE_NAME=order-service
-      - MONGO_URI=mongodb://mongo:27017/order_service
+      - MONGO_URI=mongodb://mongo:27017/order_service?replicaSet=rs0
       - CATALOG_SERVICE_URL=http://catalog-service:4110
       - INVENTORY_SERVICE_URL=http://inventory-service:4111
       - PROMOTION_SERVICE_URL=http://promotion-service:4113
@@ -197,7 +211,7 @@ services:
       - PAYMENT_SERVICE_URL=http://payment-service:4105
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104
     ports:
-      - "4112:4112"
+      - "127.0.0.1:4112:4112"
     depends_on:
       - mongo
 
@@ -210,9 +224,9 @@ services:
     environment:
       - PORT=4113
       - SERVICE_NAME=promotion-service
-      - MONGO_URI=mongodb://mongo:27017/promotion_service
+      - MONGO_URI=mongodb://mongo:27017/promotion_service?replicaSet=rs0
     ports:
-      - "4113:4113"
+      - "127.0.0.1:4113:4113"
     depends_on:
       - mongo
 
@@ -225,11 +239,11 @@ services:
     environment:
       - PORT=4114
       - SERVICE_NAME=loyalty-service
-      - MONGO_URI=mongodb://mongo:27017/loyalty_service
+      - MONGO_URI=mongodb://mongo:27017/loyalty_service?replicaSet=rs0
       - PAYMENT_SERVICE_URL=http://payment-service:4105
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104
     ports:
-      - "4114:4114"
+      - "127.0.0.1:4114:4114"
     depends_on:
       - mongo
 
@@ -242,9 +256,9 @@ services:
     environment:
       - PORT=4115
       - SERVICE_NAME=booking-service
-      - MONGO_URI=mongodb://mongo:27017/booking_service
+      - MONGO_URI=mongodb://mongo:27017/booking_service?replicaSet=rs0
     ports:
-      - "4115:4115"
+      - "127.0.0.1:4115:4115"
     depends_on:
       - mongo
 
@@ -257,9 +271,9 @@ services:
     environment:
       - PORT=4116
       - SERVICE_NAME=content-service
-      - MONGO_URI=mongodb://mongo:27017/content_service
+      - MONGO_URI=mongodb://mongo:27017/content_service?replicaSet=rs0
     ports:
-      - "4116:4116"
+      - "127.0.0.1:4116:4116"
     depends_on:
       - mongo
 

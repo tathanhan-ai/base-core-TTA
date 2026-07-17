@@ -12,7 +12,7 @@ Hoàn thiện mốc `v1.0-core` ở mức development-functional cho:
 - Project settings.
 - Gateway, contracts và API clients tương ứng.
 
-Root package hiện là `0.2.0`. Chưa gắn nhãn `1.0.0` vì nhóm
+Root package hiện là `0.3.0`. Chưa gắn nhãn `1.0.0` vì nhóm
 `v1.0-content` (content, media, notification đầy đủ) chưa hoàn tất.
 
 ## Ownership
@@ -128,11 +128,13 @@ MongoDB xác nhận có dữ liệu trong các database auth, user, RBAC/audit v
 Compose chỉ publish User/RBAC/Settings trên loopback và cho phép nạp JWT/internal
 secret từ environment. Giá trị fallback chỉ phục vụ local development.
 
-Chưa production-ready vì MongoDB chưa bật authentication/backup, rate limit còn
-per-process, access token của tài khoản vừa bị khóa chỉ hết hiệu lực khi token hết hạn
-(mặc định 15 phút), và chưa có staging UAT. Production phải dùng secret ngẫu nhiên,
-không publish cổng service nội bộ và bổ sung token-version/introspection nếu cần revoke
-access token tức thời.
+Hardening ngày 2026-07-17 đã bổ sung production Compose với Mongo authentication/replica
+set, secret bắt buộc, port isolation, token-version/introspection, Settings project scope,
+RBAC/audit transaction, super-admin CLI và GitHub Core CI. Xem
+[`PRODUCTION_HARDENING_REPORT.md`](PRODUCTION_HARDENING_REPORT.md).
+
+Production deployment thực tế vẫn cần HTTPS, backup/restore, SMTP, monitoring, CORS theo
+domain thật, shared rate-limit store khi chạy nhiều Auth replica và staging UAT.
 
 ## Bước tiếp theo
 

@@ -1,8 +1,7 @@
 const assert = require("node:assert/strict");
-const mongoose = require("mongoose");
+const { spawnSync } = require("node:child_process");
 
 const apiUrl = process.env.API_URL || "http://localhost:4100";
-const mongoUri = process.env.AUTH_MONGO_URI || "mongodb://localhost:27018/auth_service";
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const password = "CoreSmoke123!";
 
@@ -32,17 +31,16 @@ const register = (email, name) =>
     status: 201,
   });
 
-const promoteToAdmin = async (userId) => {
-  const connection = await mongoose.createConnection(mongoUri).asPromise();
-  try {
-    const result = await connection.collection("authusers").updateOne(
-      { id: userId },
-      { $set: { role: "admin", status: "active" } }
-    );
-    assert.equal(result.matchedCount, 1, "Smoke admin user was not found in MongoDB");
-  } finally {
-    await connection.close();
-  }
+const promoteToSuperAdmin = (email) => {
+  const result = spawnSync("docker", [
+    "compose", "exec", "-T",
+    "-e", `SUPER_ADMIN_EMAIL=${email}`,
+    "-e", `SUPER_ADMIN_PASSWORD=${password}`,
+    "-e", "SUPER_ADMIN_NAME=Core Admin",
+    "-e", "SUPER_ADMIN_PROJECT_IDS=core-smoke",
+    "auth-service", "npm", "run", "bootstrap:super-admin",
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
 };
 
 const run = async () => {
@@ -57,10 +55,13 @@ const run = async () => {
   await request("/api/v1/users/me", { status: 401 });
 
   const adminEmail = `core-admin-${suffix}@example.test`;
+  const scopedAdminEmail = `core-scoped-admin-${suffix}@example.test`;
   const targetEmail = `core-target-${suffix}@example.test`;
   const registeredAdmin = await register(adminEmail, "Core Admin");
+  const registeredScopedAdmin = await register(scopedAdminEmail, "Core Scoped Admin");
   const registeredTarget = await register(targetEmail, "Core Target");
   const customerToken = registeredAdmin.accessToken;
+  const targetToken = registeredTarget.accessToken;
 
   const initialProfile = await request("/api/v1/users/me", { token: customerToken });
   assert.equal(initialProfile.userId, registeredAdmin.user.id);
@@ -116,12 +117,39 @@ const run = async () => {
   });
   await request("/api/v1/rbac/roles", { token: customerToken, status: 403 });
 
-  await promoteToAdmin(registeredAdmin.user.id);
+  promoteToSuperAdmin(adminEmail);
+  await request("/api/v1/users/me", { token: customerToken, status: 401 });
   const adminSession = await request("/api/v1/auth/admin/login", {
     method: "POST",
     body: { email: adminEmail, password },
   });
   const adminToken = adminSession.accessToken;
+
+  await request(`/api/v1/auth/admin/users/${registeredScopedAdmin.user.id}/access`, {
+    method: "PATCH",
+    token: adminToken,
+    body: { role: "admin", projectIds: ["core-smoke"] },
+  });
+  await request("/api/v1/users/me", { token: registeredScopedAdmin.accessToken, status: 401 });
+  const scopedAdminSession = await request("/api/v1/auth/admin/login", {
+    method: "POST",
+    body: { email: scopedAdminEmail, password },
+  });
+  const scopedAdminToken = scopedAdminSession.accessToken;
+
+  await request("/api/v1/settings/admin", {
+    method: "PUT",
+    token: scopedAdminToken,
+    headers: { "x-project-id": "default" },
+    body: { siteName: "Cross-project forbidden" },
+    status: 403,
+  });
+  await request(`/api/v1/auth/admin/users/${registeredTarget.user.id}/access`, {
+    method: "PATCH",
+    token: scopedAdminToken,
+    body: { role: "admin", projectIds: ["core-smoke"] },
+    status: 403,
+  });
 
   await request("/api/v1/settings/admin", {
     method: "PUT",
@@ -130,10 +158,17 @@ const run = async () => {
     body: { siteName: "Not allowed" },
     status: 404,
   });
-  await request("/api/v1/rbac/roles", {
+  const systemRole = await request("/api/v1/rbac/roles", {
     method: "POST",
     token: adminToken,
     body: { key: `system-${suffix}`, name: "System role", system: true },
+    status: 201,
+  });
+  assert.equal(systemRole.system, true);
+  await request("/api/v1/rbac/roles", {
+    method: "POST",
+    token: scopedAdminToken,
+    body: { key: `forbidden-system-${suffix}`, name: "Forbidden system role", system: true },
     status: 403,
   });
   await request("/api/v1/rbac/roles", {
@@ -169,11 +204,12 @@ const run = async () => {
     body: { email: targetEmail, password },
     status: 403,
   });
+  await request("/api/v1/users/me", { token: targetToken, status: 403 });
 
   const projectHeaders = { "x-project-id": "core-smoke" };
   const savedSettings = await request("/api/v1/settings/admin", {
     method: "PUT",
-    token: adminToken,
+    token: scopedAdminToken,
     headers: projectHeaders,
     body: {
       siteName: "Core Smoke",
@@ -232,6 +268,7 @@ const run = async () => {
     body: { actorId: "external", action: "invalid", resource: "test" },
     status: 404,
   });
+  await request("/api/v1/auth/internal/introspect", { method: "POST", status: 404 });
 
   console.log(
     JSON.stringify({

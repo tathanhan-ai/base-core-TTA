@@ -55,7 +55,7 @@ const register = asyncHandler(async (req, res) => {
 });
 
 const login = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email }).select("+password");
+  const user = await User.findOne({ email: req.body.email }).select("+password +tokenVersion");
 
   if (!user || !(await user.matchPassword(req.body.password))) {
     throw new AppError("Invalid email or password", 401, "AUTH_INVALID_CREDENTIALS");
@@ -69,7 +69,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const adminLogin = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email }).select("+password");
+  const user = await User.findOne({ email: req.body.email }).select("+password +tokenVersion");
 
   if (!user || !(await user.matchPassword(req.body.password))) {
     throw new AppError("Invalid email or password", 401, "AUTH_INVALID_CREDENTIALS");
@@ -135,12 +135,29 @@ const adminUpdateStatus = asyncHandler(async (req, res) => {
 
   const user = await User.findOneAndUpdate(
     { id: req.params.userId },
-    { $set: { status: req.body.status } },
+    { $set: { status: req.body.status }, $inc: { tokenVersion: 1 } },
     { returnDocument: "after", runValidators: true }
-  );
+  ).select("+tokenVersion");
   if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
 
   if (user.status !== "active") await revokeAllUserTokens(user.id);
+  res.json(toSafeUser(user));
+});
+
+const adminUpdateAccess = asyncHandler(async (req, res) => {
+  if (req.params.userId === req.user.id && req.body.role !== "super_admin") {
+    throw new AppError("You cannot remove your own super admin role", 409, "SELF_ACCESS_CHANGE");
+  }
+  const user = await User.findOneAndUpdate(
+    { id: req.params.userId },
+    {
+      $set: { role: req.body.role, projectIds: [...new Set(req.body.projectIds)] },
+      $inc: { tokenVersion: 1 },
+    },
+    { returnDocument: "after", runValidators: true }
+  ).select("+tokenVersion");
+  if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+  await revokeAllUserTokens(user.id);
   res.json(toSafeUser(user));
 });
 
@@ -215,7 +232,7 @@ const resetPassword = asyncHandler(async (req, res) => {
     throw new AppError("Invalid or expired OTP", 400, "OTP_INVALID");
   }
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select("+password +tokenVersion");
   if (!user) {
     resetRequest.status = "used";
     await resetRequest.save();
@@ -223,6 +240,7 @@ const resetPassword = asyncHandler(async (req, res) => {
   }
 
   user.password = password;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   resetRequest.status = "used";
   await user.save();
   await Promise.all([resetRequest.save(), revokeAllUserTokens(user.id)]);
@@ -231,6 +249,7 @@ const resetPassword = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  adminUpdateAccess,
   adminListUsers,
   adminLogin,
   adminUpdateStatus,

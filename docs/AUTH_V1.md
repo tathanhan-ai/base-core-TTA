@@ -28,6 +28,10 @@ Web/mobile app
 | POST | `/api/v1/auth/reset-password` | Reset the password and revoke all sessions |
 | GET | `/api/v1/auth/admin/users` | Paginated credential/account list for admins |
 | PATCH | `/api/v1/auth/admin/users/:userId/status` | Lock, disable or reactivate an account |
+| PATCH | `/api/v1/auth/admin/users/:userId/access` | Super admin assigns role and project scope |
+
+`POST /internal/introspect` is internal-only. Protected services call it for every bearer
+token, so account status and `tokenVersion` changes revoke existing access tokens immediately.
 
 The notification route is internal-only. Gateway requests containing an `internal` path are rejected.
 
@@ -51,7 +55,7 @@ services/auth-service/src/
 Set these values outside source code:
 
 ```env
-MONGO_URI=mongodb://localhost:27018/auth_service
+MONGO_URI=mongodb://localhost:27018/auth_service?replicaSet=rs0
 JWT_SECRET=use-a-random-secret-with-at-least-32-characters
 INTERNAL_SERVICE_TOKEN=use-the-same-random-token-in-auth-and-notification
 NOTIFICATION_SERVICE_URL=http://localhost:4104
@@ -103,6 +107,23 @@ npm run smoke:auth
 
 The smoke script verifies validation, registration, duplicate email, login, `/me`, user/admin `403`, refresh rotation, refresh replay `401`, logout revocation, forgot-password delivery, and blocking of internal notification routes.
 
+## Bootstrap super admin
+
+Do not expose a public bootstrap endpoint. Run the one-time CLI from inside the Auth container:
+
+```bash
+docker compose exec -e SUPER_ADMIN_EMAIL=admin@example.com \
+  -e SUPER_ADMIN_PASSWORD='a-long-random-password' \
+  -e SUPER_ADMIN_NAME='Platform Admin' \
+  -e SUPER_ADMIN_PROJECT_IDS='my-app,anti-scam,projectos' \
+  auth-service npm run bootstrap:super-admin
+```
+
+Running it again is idempotent: it preserves the existing password, refreshes role/project
+scope and increments `tokenVersion` to revoke prior access tokens.
+
 ## Production gate
 
-Before production, replace all placeholder secrets, switch mail to SMTP, restrict direct service ports, enable MongoDB authentication/backups, and use a shared rate-limit store when running more than one auth replica.
+Use `docker-compose.prod.yml` with `.env.production`. It requires real JWT/internal/Mongo
+secrets and removes direct internal-service ports. Deployment still owns HTTPS, backups,
+SMTP and a shared rate-limit store when running more than one Auth replica.

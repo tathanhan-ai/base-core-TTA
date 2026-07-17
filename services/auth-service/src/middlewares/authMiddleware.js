@@ -16,13 +16,17 @@ const protect = asyncHandler(async (req, _res, next) => {
     throw new AppError("Authentication token is invalid or expired", 401, "AUTH_TOKEN_INVALID");
   }
 
-  const user = await User.findOne({ id: decoded.id });
+  const user = await User.findOne({ id: decoded.id }).select("+tokenVersion");
   if (!user) {
     throw new AppError("Authenticated user was not found", 401, "AUTH_USER_NOT_FOUND");
   }
 
   if (user.status !== "active") {
     throw new AppError("Account is locked or disabled", 403, "ACCOUNT_INACTIVE");
+  }
+
+  if ((decoded.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+    throw new AppError("Authentication token has been revoked", 401, "AUTH_TOKEN_REVOKED");
   }
 
   req.user = user;

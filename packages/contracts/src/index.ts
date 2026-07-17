@@ -63,6 +63,7 @@ export type SafeUser = {
   status?: UserStatus;
   membershipLevel?: MembershipLevelCode;
   points?: number;
+  projectIds?: string[];
 };
 
 export type ProductSummary = {

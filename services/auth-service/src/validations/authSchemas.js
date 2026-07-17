@@ -33,8 +33,13 @@ const adminUsersQuerySchema = z.object({
 });
 const userIdParamsSchema = z.object({ userId: z.string().trim().min(1).max(120) });
 const accountStatusSchema = z.object({ status: z.enum(["active", "locked", "disabled"]) });
+const accountAccessSchema = z.object({
+  role: z.string().trim().min(1).max(80).regex(/^[a-z0-9_]+$/),
+  projectIds: z.array(z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).max(100),
+});
 
 module.exports = {
+  accountAccessSchema,
   accountStatusSchema,
   adminUsersQuerySchema,
   forgotPasswordSchema,
