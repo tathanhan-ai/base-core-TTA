@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AdminShell } from "@/components/admin-shell";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/projects/alpha/overview",
+  usePathname: () => "/overview",
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -14,16 +14,15 @@ describe("AdminShell", () => {
     render(
       <AdminShell
         user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com", role: "admin" }}
-        projects={[{ id: "alpha", name: "Alpha", type: "admin-dashboard", features: { rbac: true }, serviceCount: 4 }]}
-        projectId="alpha"
         onLogout={vi.fn()}
-        onSwitchProject={vi.fn()}
       >
         <h1>Overview</h1>
       </AdminShell>,
     );
 
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All Services" })).toHaveAttribute("href", "/services");
+    expect(screen.queryByText("Current project")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
     const dialog = screen.getByRole("dialog", { name: "Navigation" });
     expect(dialog).toBeInTheDocument();

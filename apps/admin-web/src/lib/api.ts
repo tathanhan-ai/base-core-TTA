@@ -1,13 +1,10 @@
 import { createApiClient, createAuthClient, createManagementClient } from "@internal/api-client";
 import { createBrowserTokenStore } from "@internal/web-auth";
 import {
-  mapManagementOverview,
-  mapProjectSummary,
-  type ManagementOverviewResponse,
-  type ProjectSummaryResponse,
+  mapServiceStatus,
   type ServiceStatusResponse,
 } from "./api-mappers";
-import type { AdminProject, OverviewData } from "./types";
+import type { ServiceView } from "./types";
 
 export const tokenStore = createBrowserTokenStore("admin-web:access", typeof window === "undefined" ? undefined : window.localStorage);
 const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
@@ -17,18 +14,7 @@ export const rawApi = createApiClient({ baseUrl, tokenStore, refreshAccessToken:
 export const authApi = createAuthClient(rawApi, tokenStore);
 const managementApi = createManagementClient(rawApi);
 
-export async function fetchProjects(): Promise<AdminProject[]> {
-  const result = await managementApi.listProjects() as ProjectSummaryResponse[];
-  return result.map(mapProjectSummary);
-}
-
-export async function fetchOverview(projectId: string): Promise<OverviewData> {
-  const overview = await managementApi.getOverview(projectId) as ManagementOverviewResponse;
-  let services: ServiceStatusResponse[] = [];
-  try {
-    services = await managementApi.getServices(projectId) as ServiceStatusResponse[];
-  } catch (reason) {
-    if (!(reason instanceof TypeError) && (!(reason instanceof Error) || !("status" in reason) || Number((reason as { status: number }).status) < 500)) throw reason;
-  }
-  return mapManagementOverview(overview, services);
+export async function fetchServices(): Promise<ServiceView[]> {
+  const services = await managementApi.listServices() as ServiceStatusResponse[];
+  return services.map(mapServiceStatus);
 }

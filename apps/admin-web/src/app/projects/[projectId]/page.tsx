@@ -1,2 +1,2 @@
 import { redirect } from "next/navigation";
-export default async function ProjectPage({ params }: { params: Promise<{ projectId: string }> }) { const { projectId } = await params; redirect(`/projects/${projectId}/overview`); }
+export default function LegacyProjectPage() { redirect("/overview"); }
