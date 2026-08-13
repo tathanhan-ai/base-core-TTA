@@ -10,6 +10,7 @@
 | payment-service | 4105 | VNPay and future payment providers |
 | media-service | 4106 | Uploads and media URLs |
 | settings-service | 4107 | Project settings, SEO, contact and feature flags |
+| management-service | 4108 | Project registry, admin overview and read-only service health (loopback-only in development) |
 | catalog-service | 4110 | Products, categories, reviews |
 | inventory-service | 4111 | Stock, reservation, inventory movements |
 | order-service | 4112 | Cart, orders, order status history |

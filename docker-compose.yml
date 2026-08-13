@@ -29,6 +29,7 @@ services:
       - PAYMENT_SERVICE_URL=http://payment-service:4105
       - MEDIA_SERVICE_URL=http://media-service:4106
       - SETTINGS_SERVICE_URL=http://settings-service:4107
+      - MANAGEMENT_SERVICE_URL=http://management-service:4108
       - CATALOG_SERVICE_URL=http://catalog-service:4110
       - INVENTORY_SERVICE_URL=http://inventory-service:4111
       - ORDER_SERVICE_URL=http://order-service:4112
@@ -38,6 +39,9 @@ services:
       - CONTENT_SERVICE_URL=http://content-service:4116
     ports:
       - "4100:4100"
+    depends_on:
+      management-service:
+        condition: service_healthy
 
   auth-service:
     build:
@@ -163,6 +167,52 @@ services:
       - "127.0.0.1:4107:4107"
     depends_on:
       - mongo
+
+  management-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+      args:
+        SERVICE_PATH: management-service
+    environment:
+      - PORT=4108
+      - SERVICE_NAME=management-service
+      - PROJECTS_DIR=/app/projects
+      - JWT_SECRET=${JWT_SECRET:-local-development-secret-change-before-deploy}
+      - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
+      - AUTH_SERVICE_URL=http://auth-service:4101
+      - USER_SERVICE_URL=http://user-service:4102
+      - RBAC_AUDIT_SERVICE_URL=http://rbac-audit-service:4103
+      - SETTINGS_SERVICE_URL=http://settings-service:4107
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4104
+      - MEDIA_SERVICE_URL=http://media-service:4106
+      - CONTENT_SERVICE_URL=http://content-service:4116
+      - PAYMENT_SERVICE_URL=http://payment-service:4105
+      - CATALOG_SERVICE_URL=http://catalog-service:4110
+      - INVENTORY_SERVICE_URL=http://inventory-service:4111
+      - ORDER_SERVICE_URL=http://order-service:4112
+      - PROMOTION_SERVICE_URL=http://promotion-service:4113
+      - LOYALTY_SERVICE_URL=http://loyalty-service:4114
+      - BOOKING_SERVICE_URL=http://booking-service:4115
+    volumes:
+      - ./projects:/app/projects:ro
+    ports:
+      - "127.0.0.1:4108:4108"
+    depends_on:
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      rbac-audit-service:
+        condition: service_started
+      settings-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4108/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
 
   catalog-service:
     build:

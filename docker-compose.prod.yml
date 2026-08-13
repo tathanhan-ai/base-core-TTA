@@ -28,6 +28,13 @@ services:
     ports: !override
       - "4100:4100"
 
+  management-service:
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN is required}
+    ports: !reset []
+
   auth-service:
     environment:
       NODE_ENV: production
