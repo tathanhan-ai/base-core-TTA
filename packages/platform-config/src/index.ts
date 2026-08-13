@@ -27,6 +27,13 @@ export type ProjectConfig = {
   adapters?: ProjectAdapters;
 };
 
+export type ProjectSummary = Pick<ProjectConfig, "projectId" | "name" | "type"> & {
+  locales?: string[];
+  features: ProjectFeatures;
+  domainServices?: string[];
+};
+
+export const isValidProjectId = (projectId: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(projectId);
+
 export const isFeatureEnabled = (config: ProjectConfig, feature: string) =>
   Boolean(config.features?.[feature]);
-

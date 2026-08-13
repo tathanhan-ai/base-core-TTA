@@ -75,3 +75,4 @@ export * from "./v1/auth.client";
 export * from "./v1/rbac.client";
 export * from "./v1/settings.client";
 export * from "./v1/user.client";
+export * from "./v1/management.client";

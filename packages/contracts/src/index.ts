@@ -202,3 +202,37 @@ export type ProjectSettings = {
   features: Record<string, boolean>;
   updatedAt: string;
 };
+
+export type ProjectSummary = {
+  projectId: string;
+  name: string;
+  type: string;
+  locales?: string[];
+  features: Record<string, boolean>;
+  domainServices?: string[];
+};
+
+export type OverviewSection = {
+  status: "ok" | "unavailable";
+  total?: number;
+  items?: AuditLog[];
+  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR";
+};
+
+export type ManagementOverview = {
+  projectId: string;
+  checkedAt: string;
+  sections: Record<string, OverviewSection>;
+};
+
+export type ServiceStatus = {
+  key: string;
+  name: string;
+  state: "healthy" | "degraded" | "unreachable" | "not_configured";
+  health?: "ok";
+  readiness?: "ready" | "not_ready";
+  latencyMs?: number;
+  checkedAt: string;
+  manifest?: { version?: string; responsibilities: string[] };
+  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR" | "NOT_CONFIGURED";
+};
