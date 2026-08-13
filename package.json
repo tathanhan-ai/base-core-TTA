@@ -11,6 +11,7 @@
     "check": "node scripts/check-js.js && tsc -p tsconfig.packages.json",
     "smoke:auth": "node scripts/smoke-auth.js",
     "smoke:core": "node scripts/smoke-core.js",
+    "smoke:management": "node scripts/smoke-management.js",
     "start:gateway": "npm --workspace @angiagreen-ms/api-gateway start",
     "start:auth": "npm --workspace @angiagreen-ms/auth-service start",
     "start:user": "npm --workspace @angiagreen-ms/user-service start",

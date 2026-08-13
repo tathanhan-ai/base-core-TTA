@@ -36,11 +36,12 @@ jobs:
           docker compose config --format json > production-compose.json
           node -e "const c=require('./production-compose.json'); const exposed=Object.entries(c.services).filter(([name,s])=>name!=='api-gateway'&&(s.ports||[]).length).map(([name])=>name); if(exposed.length) throw new Error('Internal ports exposed: '+exposed.join(',')); if(!c.services.mongo.command.includes('--keyFile')) throw new Error('Mongo keyfile missing')"
       - name: Start core stack
-        run: docker compose up -d --build --wait --wait-timeout 120 mongo notification-service auth-service user-service rbac-audit-service settings-service api-gateway
+        run: docker compose up -d --build --wait --wait-timeout 120 mongo notification-service auth-service user-service rbac-audit-service settings-service management-service api-gateway
       - run: npm run smoke:core
       - name: Reset auth rate limiter
         run: docker compose restart auth-service && sleep 3
       - run: npm run smoke:auth
+      - run: npm run smoke:management
       - if: always()
         run: docker compose logs --no-color > core-ci-docker.log
       - if: always()
