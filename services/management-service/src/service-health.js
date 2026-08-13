@@ -1,27 +1,32 @@
 const { getCache, setCache } = require("./cache");
 
 const SERVICE_DEFINITIONS = Object.freeze({
-  auth: Object.freeze({ name: "Authentication", feature: "auth" }),
-  rbacAudit: Object.freeze({ name: "Roles and audit", features: ["rbac", "audit"] }),
-  settings: Object.freeze({ name: "Settings", feature: "settings" }),
-  content: Object.freeze({ name: "Content", feature: "content" }),
-  media: Object.freeze({ name: "Media", feature: "media" }),
-  notification: Object.freeze({ name: "Notifications", feature: "notification" }),
-  payment: Object.freeze({ name: "Payments", feature: "commerce" }),
-  catalog: Object.freeze({ name: "Catalog", feature: "commerce" }),
-  inventory: Object.freeze({ name: "Inventory", feature: "commerce" }),
-  order: Object.freeze({ name: "Orders", feature: "commerce" }),
-  promotion: Object.freeze({ name: "Promotions", feature: "commerce" }),
-  loyalty: Object.freeze({ name: "Loyalty", feature: "commerce" }),
-  booking: Object.freeze({ name: "Booking", feature: "booking" }),
+  apiGateway: Object.freeze({ name: "API Gateway", port: 4100, globalOnly: true }),
+  auth: Object.freeze({ name: "Authentication", port: 4101, feature: "auth" }),
+  user: Object.freeze({ name: "Users", port: 4102, globalOnly: true }),
+  rbacAudit: Object.freeze({ name: "Roles and audit", port: 4103, features: ["rbac", "audit"] }),
+  notification: Object.freeze({ name: "Notifications", port: 4104, feature: "notification" }),
+  payment: Object.freeze({ name: "Payments", port: 4105, feature: "commerce" }),
+  media: Object.freeze({ name: "Media", port: 4106, feature: "media" }),
+  settings: Object.freeze({ name: "Settings", port: 4107, feature: "settings" }),
+  management: Object.freeze({ name: "Management", port: 4108, globalOnly: true }),
+  catalog: Object.freeze({ name: "Catalog", port: 4110, feature: "commerce" }),
+  inventory: Object.freeze({ name: "Inventory", port: 4111, feature: "commerce" }),
+  order: Object.freeze({ name: "Orders", port: 4112, feature: "commerce" }),
+  promotion: Object.freeze({ name: "Promotions", port: 4113, feature: "commerce" }),
+  loyalty: Object.freeze({ name: "Loyalty", port: 4114, feature: "commerce" }),
+  booking: Object.freeze({ name: "Booking", port: 4115, feature: "booking" }),
+  content: Object.freeze({ name: "Content", port: 4116, feature: "content" }),
 });
 
 const isEnabled = (definition, features = {}) =>
-  definition.feature ? Boolean(features[definition.feature]) : definition.features.some((feature) => features[feature]);
+  !definition.globalOnly && (definition.feature
+    ? Boolean(features[definition.feature])
+    : definition.features?.some((feature) => features[feature]) ?? false);
 
 const headers = ({ token, projectId, requestId }) => ({
   ...(token ? { authorization: `Bearer ${token}` } : {}),
-  "x-project-id": projectId,
+  ...(projectId ? { "x-project-id": projectId } : {}),
   "x-request-id": requestId,
 });
 
@@ -38,7 +43,7 @@ const validReadiness = (value) => value && typeof value === "object" && ["ready"
 
 const checkOne = async ({ key, definition, url, context }) => {
   const checkedAt = new Date().toISOString();
-  if (!url) return { key, name: definition.name, state: "not_configured", checkedAt, errorCode: "NOT_CONFIGURED" };
+  if (!url) return { key, name: definition.name, port: definition.port, state: "not_configured", checkedAt, errorCode: "NOT_CONFIGURED" };
   const startedAt = Date.now();
   const result = await Promise.allSettled([
     endpoint(url, "/health", context),
@@ -59,6 +64,7 @@ const checkOne = async ({ key, definition, url, context }) => {
   return {
     key,
     name: definition.name,
+    port: definition.port,
     state: partial ? (health.status === "rejected" ? "unreachable" : "degraded") : (invalidPayload || notReady ? "degraded" : "healthy"),
     ...(validHealth(healthValue) ? { health: "ok" } : {}),
     ...(validReadiness(readinessValue) && !invalidPayload ? { readiness: readinessValue.status } : {}),
@@ -67,6 +73,14 @@ const checkOne = async ({ key, definition, url, context }) => {
     ...(manifestValue ? { manifest: { version: manifestValue.version, responsibilities: manifestValue.responsibilities || manifestValue.owns || [] } } : {}),
     ...(failed ? { errorCode: errorCode(failed.reason) } : invalidPayload ? { errorCode: "UPSTREAM_INVALID_RESPONSE" } : {}),
   };
+};
+
+const checkAllServices = async ({ requestId, token, registry = {}, now = Date.now() }) => {
+  const cached = getCache("health:global", now);
+  if (cached) return cached;
+  const services = await Promise.all(Object.entries(SERVICE_DEFINITIONS)
+    .map(([key, definition]) => checkOne({ key, definition, url: registry[key], context: { requestId, token } })));
+  return setCache("health:global", services, 30_000, now);
 };
 
 const checkServices = async ({ project, requestId, token, registry = {}, now = Date.now() }) => {
@@ -80,4 +94,4 @@ const checkServices = async ({ project, requestId, token, registry = {}, now = D
   return setCache(cacheKey, services, 30_000, now);
 };
 
-module.exports = { SERVICE_DEFINITIONS, checkServices };
+module.exports = { SERVICE_DEFINITIONS, checkAllServices, checkServices };

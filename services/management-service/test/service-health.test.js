@@ -3,7 +3,7 @@ const http = require("node:http");
 const test = require("node:test");
 
 const { clearCache } = require("../src/cache");
-const { checkServices } = require("../src/service-health");
+const { SERVICE_DEFINITIONS, checkAllServices, checkServices } = require("../src/service-health");
 
 const startServer = async (handler) => {
   const server = http.createServer(handler);
@@ -42,6 +42,35 @@ test("checks only configured, feature-enabled registry services and merges healt
     assert.equal(req.headers.authorization, "Bearer access-token");
     assert.equal(req.headers["x-project-id"], "northwind");
     assert.equal(req.headers["x-request-id"], "health-123");
+  }
+});
+
+test("checks every canonical service globally without a project header", async (t) => {
+  clearCache();
+  const received = [];
+  const auth = await startServer((req, res) => {
+    received.push(req);
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "ok" }));
+    if (req.url === "/ready") return res.end(JSON.stringify({ status: "ready" }));
+    res.end(JSON.stringify({ version: "2.0.0", responsibilities: ["sessions"] }));
+  });
+  t.after(async () => auth.close());
+
+  const services = await checkAllServices({
+    requestId: "global-health",
+    token: "access-token",
+    registry: { auth: auth.url },
+  });
+
+  assert.equal(services.length, Object.keys(SERVICE_DEFINITIONS).length);
+  assert.equal(services[0].key, "apiGateway");
+  assert.equal(services.find((service) => service.key === "auth").state, "healthy");
+  assert.equal(services.find((service) => service.key === "user").state, "not_configured");
+  assert.equal(services.find((service) => service.key === "auth").port, 4101);
+  for (const req of received) {
+    assert.equal(req.headers.authorization, "Bearer access-token");
+    assert.equal(req.headers["x-project-id"], undefined);
+    assert.equal(req.headers["x-request-id"], "global-health");
   }
 });
 

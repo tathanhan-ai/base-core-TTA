@@ -70,6 +70,28 @@ test("management routes enforce authentication, admin role, and project access",
   assert.equal((await inaccessible.json()).code, "PROJECT_FORBIDDEN");
 });
 
+test("global services require an admin role but no project membership or header", async (t) => {
+  const app = await startApp();
+  t.after(async () => app.close());
+
+  const missingToken = await request(app, "/services");
+  assert.equal(missingToken.status, 401);
+
+  const viewer = await request(app, "/services", {
+    headers: { authorization: `Bearer ${token({ role: "viewer", projectIds: [] })}` },
+  });
+  assert.equal(viewer.status, 403);
+
+  const admin = await request(app, "/services", {
+    headers: { authorization: `Bearer ${token({ role: "admin", projectIds: [] })}` },
+  });
+  assert.equal(admin.status, 200);
+  const services = await admin.json();
+  assert.equal(Array.isArray(services), true);
+  assert.equal(services.length > 0, true);
+  assert.equal(services.every((service) => service.state === "not_configured"), true);
+});
+
 test("project-specific routes require an exactly matching project header", async (t) => {
   const app = await startApp();
   t.after(async () => app.close());

@@ -228,6 +228,7 @@ export type ManagementOverview = {
 export type ServiceStatus = {
   key: string;
   name: string;
+  port?: number;
   state: "healthy" | "degraded" | "unreachable" | "not_configured";
   health?: "ok";
   readiness?: "ready" | "not_ready";
