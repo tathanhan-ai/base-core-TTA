@@ -216,7 +216,7 @@ export type OverviewSection = {
   status: "ok" | "unavailable";
   total?: number;
   items?: AuditLog[];
-  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR";
+  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR" | "NOT_CONFIGURED";
 };
 
 export type ManagementOverview = {
@@ -234,5 +234,5 @@ export type ServiceStatus = {
   latencyMs?: number;
   checkedAt: string;
   manifest?: { version?: string; responsibilities: string[] };
-  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR" | "NOT_CONFIGURED";
+  errorCode?: "UPSTREAM_TIMEOUT" | "UPSTREAM_ERROR" | "UPSTREAM_INVALID_RESPONSE" | "NOT_CONFIGURED";
 };

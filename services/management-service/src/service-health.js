@@ -28,7 +28,7 @@ const headers = ({ token, projectId, requestId }) => ({
 const endpoint = async (baseUrl, pathname, context, acceptedStatuses = []) => {
   const response = await fetch(`${baseUrl}${pathname}`, { headers: headers(context), signal: AbortSignal.timeout(2000) });
   if (!response.ok && !acceptedStatuses.includes(response.status)) throw new Error(`Upstream status ${response.status}`);
-  return response.json();
+  return { statusCode: response.status, value: await response.json() };
 };
 
 const errorCode = (error) => error?.name === "TimeoutError" || error?.name === "AbortError" ? "UPSTREAM_TIMEOUT" : "UPSTREAM_ERROR";
@@ -48,18 +48,20 @@ const checkOne = async ({ key, definition, url, context }) => {
   const [health, readiness, manifest] = result;
   const failed = result.find((item) => item.status === "rejected");
   const partial = Boolean(failed);
-  const healthValue = health.status === "fulfilled" ? health.value : undefined;
-  const readinessValue = readiness.status === "fulfilled" ? readiness.value : undefined;
-  const manifestValue = manifest.status === "fulfilled" ? manifest.value : undefined;
+  const healthValue = health.status === "fulfilled" ? health.value.value : undefined;
+  const readinessValue = readiness.status === "fulfilled" ? readiness.value.value : undefined;
+  const manifestValue = manifest.status === "fulfilled" ? manifest.value.value : undefined;
   const invalidPayload = (health.status === "fulfilled" && !validHealth(healthValue))
-    || (readiness.status === "fulfilled" && !validReadiness(readinessValue));
+    || (readiness.status === "fulfilled" && (!validReadiness(readinessValue)
+      || (readiness.value.statusCode === 503 && readinessValue.status !== "not_ready")
+      || (readiness.value.statusCode === 200 && readinessValue.status !== "ready")));
   const notReady = validReadiness(readinessValue) && readinessValue.status === "not_ready";
   return {
     key,
     name: definition.name,
     state: partial ? (health.status === "rejected" ? "unreachable" : "degraded") : (invalidPayload || notReady ? "degraded" : "healthy"),
     ...(validHealth(healthValue) ? { health: "ok" } : {}),
-    ...(validReadiness(readinessValue) ? { readiness: readinessValue.status } : {}),
+    ...(validReadiness(readinessValue) && !invalidPayload ? { readiness: readinessValue.status } : {}),
     latencyMs: Date.now() - startedAt,
     checkedAt,
     ...(manifestValue ? { manifest: { version: manifestValue.version, responsibilities: manifestValue.responsibilities || manifestValue.owns || [] } } : {}),

@@ -100,6 +100,29 @@ test("parses a 503 readiness response as not ready and degraded", async (t) => {
   assert.equal(service.state, "degraded");
 });
 
+test("rejects a contradictory 503 ready response", async (t) => {
+  clearCache();
+  const auth = await startServer((req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "ok" }));
+    if (req.url === "/ready") {
+      res.statusCode = 503;
+      return res.end(JSON.stringify({ status: "ready" }));
+    }
+    res.end(JSON.stringify({ version: "1.0.0" }));
+  });
+  t.after(async () => auth.close());
+
+  const [service] = await checkServices({
+    project: { projectId: "contradictory-503", features: { auth: true } },
+    requestId: "health-contradictory",
+    registry: { auth: auth.url },
+  });
+
+  assert.equal(service.state, "degraded");
+  assert.equal(service.readiness, undefined);
+  assert.equal(service.errorCode, "UPSTREAM_INVALID_RESPONSE");
+});
+
 test("does not call malformed health or readiness payloads healthy", async (t) => {
   clearCache();
   const auth = await startServer((req, res) => {
