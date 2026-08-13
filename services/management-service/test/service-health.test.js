@@ -172,3 +172,23 @@ test("does not call malformed health or readiness payloads healthy", async (t) =
   assert.equal(service.readiness, undefined);
   assert.equal(service.errorCode, "UPSTREAM_INVALID_RESPONSE");
 });
+
+test("rejects malformed manifest responsibilities instead of exposing unsafe data", async (t) => {
+  clearCache();
+  const auth = await startServer((req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "ok" }));
+    if (req.url === "/ready") return res.end(JSON.stringify({ status: "ready" }));
+    res.end(JSON.stringify({ version: "1.0.0", responsibilities: "not-an-array" }));
+  });
+  t.after(async () => auth.close());
+
+  const services = await checkAllServices({
+    requestId: "malformed-manifest",
+    registry: { auth: auth.url },
+  });
+  const service = services.find((item) => item.key === "auth");
+
+  assert.equal(service.state, "degraded");
+  assert.equal(service.manifest, undefined);
+  assert.equal(service.errorCode, "UPSTREAM_INVALID_RESPONSE");
+});

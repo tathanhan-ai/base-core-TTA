@@ -195,6 +195,8 @@ services:
       - INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN:-local-development-internal-token-change-before-deploy}
       - AUTH_SERVICE_URL=http://auth-service:4101
       - USER_SERVICE_URL=http://user-service:4102
+      - API_GATEWAY_URL=http://api-gateway:4100
+      - MANAGEMENT_SERVICE_URL=http://management-service:4108
       - RBAC_AUDIT_SERVICE_URL=http://rbac-audit-service:4103
       - SETTINGS_SERVICE_URL=http://settings-service:4107
       - NOTIFICATION_SERVICE_URL=http://notification-service:4104

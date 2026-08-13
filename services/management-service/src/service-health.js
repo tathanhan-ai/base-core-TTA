@@ -40,6 +40,10 @@ const errorCode = (error) => error?.name === "TimeoutError" || error?.name === "
 
 const validHealth = (value) => value && typeof value === "object" && value.status === "ok";
 const validReadiness = (value) => value && typeof value === "object" && ["ready", "not_ready"].includes(value.status);
+const validManifest = (value) => value && typeof value === "object"
+  && (value.version === undefined || typeof value.version === "string")
+  && Array.isArray(value.responsibilities || value.owns || [])
+  && (value.responsibilities || value.owns || []).every((item) => typeof item === "string");
 
 const checkOne = async ({ key, definition, url, context }) => {
   const checkedAt = new Date().toISOString();
@@ -59,7 +63,8 @@ const checkOne = async ({ key, definition, url, context }) => {
   const invalidPayload = (health.status === "fulfilled" && !validHealth(healthValue))
     || (readiness.status === "fulfilled" && (!validReadiness(readinessValue)
       || (readiness.value.statusCode === 503 && readinessValue.status !== "not_ready")
-      || (readiness.value.statusCode === 200 && readinessValue.status !== "ready")));
+      || (readiness.value.statusCode === 200 && readinessValue.status !== "ready")))
+    || (manifest.status === "fulfilled" && !validManifest(manifestValue));
   const notReady = validReadiness(readinessValue) && readinessValue.status === "not_ready";
   return {
     key,
@@ -70,7 +75,7 @@ const checkOne = async ({ key, definition, url, context }) => {
     ...(validReadiness(readinessValue) && !invalidPayload ? { readiness: readinessValue.status } : {}),
     latencyMs: Date.now() - startedAt,
     checkedAt,
-    ...(manifestValue ? { manifest: { version: manifestValue.version, responsibilities: manifestValue.responsibilities || manifestValue.owns || [] } } : {}),
+    ...(validManifest(manifestValue) ? { manifest: { version: manifestValue.version, responsibilities: manifestValue.responsibilities || manifestValue.owns || [] } } : {}),
     ...(failed ? { errorCode: errorCode(failed.reason) } : invalidPayload ? { errorCode: "UPSTREAM_INVALID_RESPONSE" } : {}),
   };
 };

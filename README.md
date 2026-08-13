@@ -79,6 +79,20 @@ Notification ready:   http://localhost:4104/ready
 MongoDB local:        mongodb://localhost:27018
 ```
 
+## Global service dashboard
+
+The management UI is platform-wide and does not require choosing a project:
+
+```text
+Dashboard overview:    http://localhost:3000/overview
+All services:          http://localhost:3000/services
+Service inventory API: GET http://localhost:4100/api/v1/management/services
+```
+
+`/services` displays every canonical microservice, including healthy, degraded,
+unreachable, and unconfigured entries. Project profiles remain available for
+project-scoped business APIs, but they do not filter the operational inventory.
+
 Dừng container nhưng giữ dữ liệu MongoDB:
 
 ```powershell

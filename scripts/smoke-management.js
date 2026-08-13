@@ -74,6 +74,12 @@ const run = async () => {
   });
   const scopedToken = scopedSession.accessToken;
 
+  const globalServices = await request("/api/v1/management/services", { token: scopedToken });
+  assert.ok(Array.isArray(globalServices));
+  assert.ok(globalServices.length >= 16, "global inventory returns every canonical service");
+  assert.ok(globalServices.some((service) => service.key === "apiGateway"));
+  assert.ok(globalServices.every((service) => ["healthy", "degraded", "unreachable", "not_configured"].includes(service.state)));
+
   const superProjects = await request("/api/v1/management/projects", { token: superToken });
   assert.deepEqual(projectIds(superProjects), [primaryProjectId, secondaryProjectId]);
 
@@ -115,6 +121,7 @@ const run = async () => {
     primaryProjectId,
     secondaryProjectId,
     unreachableService: unavailable.key,
+    globalServiceCount: globalServices.length,
   }));
 };
 
