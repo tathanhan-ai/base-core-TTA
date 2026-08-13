@@ -5,7 +5,8 @@
   "description": "Internal reusable microservices workspace extracted from An Gia Green.",
   "workspaces": [
     "services/*",
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "check": "node scripts/check-js.js && tsc -p tsconfig.packages.json",

@@ -9,6 +9,7 @@ export type TokenStore = {
 export type ApiClientOptions = {
   baseUrl: string;
   tokenStore?: TokenStore;
+  refreshAccessToken?: () => Promise<unknown>;
   onUnauthorized?: () => void;
 };
 
@@ -25,8 +26,10 @@ export class ApiError extends Error {
   }
 }
 
-export const createApiClient = ({ baseUrl, tokenStore, onUnauthorized }: ApiClientOptions) => {
-  const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+export const createApiClient = ({ baseUrl, tokenStore, refreshAccessToken, onUnauthorized }: ApiClientOptions) => {
+  let refreshInFlight: Promise<unknown> | null = null;
+
+  const request = async <T>(path: string, init: RequestInit = {}, retried = false): Promise<T> => {
     const headers = new Headers(init.headers);
     const token = tokenStore?.getAccessToken?.();
 
@@ -46,7 +49,17 @@ export const createApiClient = ({ baseUrl, tokenStore, onUnauthorized }: ApiClie
     const data = text ? JSON.parse(text) : null;
 
     if (!response.ok) {
-      if (response.status === 401) {
+      if (response.status === 401 && !retried && refreshAccessToken && tokenStore?.getRefreshToken?.()) {
+        try {
+          refreshInFlight ??= refreshAccessToken().finally(() => { refreshInFlight = null; });
+          await refreshInFlight;
+          return request<T>(path, init, true);
+        } catch {
+          tokenStore?.clear?.();
+          onUnauthorized?.();
+        }
+      } else if (response.status === 401) {
+        tokenStore?.clear?.();
         onUnauthorized?.();
       }
 

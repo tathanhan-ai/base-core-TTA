@@ -1,4 +1,17 @@
 services:
+  admin-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin-web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4100
+    ports:
+      - "3000:3000"
+    depends_on:
+      api-gateway:
+        condition: service_started
+    restart: unless-stopped
+
   mongo:
     image: mongo:6.0
     container_name: internal_microservices_mongo

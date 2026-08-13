@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { usePathname, useRouter } from "next/navigation";
 import { ApiError } from "@internal/api-client";
 import { authApi, fetchProjects, tokenStore } from "./api";
+import { isAuthorizationError, isInfrastructureError } from "./api-errors";
 import { demoProjects, demoUser } from "./demo-data";
 import { resolveProjectSwitchPath } from "./navigation";
 import { isAdminUser } from "./session-utils";
@@ -29,16 +30,22 @@ export function AdminSessionProvider({ children, projectId }: { children: ReactN
         try {
           const projects = await fetchProjects();
           if (active) setState({ user: user as AdminUser, projects, projectId, ready: true, demo: false });
-        } catch {
-          if (active) setState({ user: user as AdminUser, projects: demoProjects, projectId, ready: true, demo: true });
+        } catch (reason) {
+          if (isAuthorizationError(reason)) {
+            tokenStore.clear();
+            router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+            return;
+          }
+          if (active && isInfrastructureError(reason)) setState({ user: user as AdminUser, projects: demoProjects, projectId, ready: true, demo: true });
+          else throw reason;
         }
       } catch (reason) {
-        if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) {
+        if (isAuthorizationError(reason)) {
           tokenStore.clear();
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
           return;
         }
-        if (active) setState({ user: demoUser, projects: demoProjects, projectId, ready: true, demo: true });
+        if (active && isInfrastructureError(reason)) setState({ user: demoUser, projects: demoProjects, projectId, ready: true, demo: true });
       }
     };
     void load();

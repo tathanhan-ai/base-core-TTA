@@ -4,5 +4,6 @@ coverage
 .next
 dist
 build
+**/work/
 *.log
 .env

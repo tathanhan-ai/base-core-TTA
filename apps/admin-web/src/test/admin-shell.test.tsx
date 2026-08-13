@@ -25,8 +25,11 @@ describe("AdminShell", () => {
 
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    expect(screen.getByRole("dialog", { name: "Navigation" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Navigation" });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
     await user.click(screen.getByRole("button", { name: "Close navigation" }));
     expect(screen.queryByRole("dialog", { name: "Navigation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open navigation" })).toHaveFocus();
   });
 });

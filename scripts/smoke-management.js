@@ -98,12 +98,12 @@ const run = async () => {
 
   await request(`/api/v1/management/projects/${secondaryProjectId}/overview`, {
     token: scopedToken,
-    headers: projectHeaders,
+    headers: { "x-project-id": secondaryProjectId },
     status: 403,
   });
   await request(`/api/v1/management/projects/${secondaryProjectId}/services`, {
     token: scopedToken,
-    headers: projectHeaders,
+    headers: { "x-project-id": secondaryProjectId },
     status: 403,
   });
   await request("/api/v1/management/internal/health", { token: superToken, status: 404 });

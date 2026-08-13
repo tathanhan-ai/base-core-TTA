@@ -1,4 +1,4 @@
-import { createApiClient, createAuthClient } from "@internal/api-client";
+import { createApiClient, createAuthClient, createManagementClient } from "@internal/api-client";
 import { createBrowserTokenStore } from "@internal/web-auth";
 import {
   mapManagementOverview,
@@ -11,19 +11,24 @@ import type { AdminProject, OverviewData } from "./types";
 
 export const tokenStore = createBrowserTokenStore("admin-web:access", typeof window === "undefined" ? undefined : window.localStorage);
 const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
-export const rawApi = createApiClient({ baseUrl, tokenStore });
+const refreshApi = createApiClient({ baseUrl, tokenStore });
+const refreshAuth = createAuthClient(refreshApi, tokenStore);
+export const rawApi = createApiClient({ baseUrl, tokenStore, refreshAccessToken: () => refreshAuth.refresh() });
 export const authApi = createAuthClient(rawApi, tokenStore);
+const managementApi = createManagementClient(rawApi);
 
 export async function fetchProjects(): Promise<AdminProject[]> {
-  const result = await rawApi.get<ProjectSummaryResponse[]>("/api/v1/management/projects");
+  const result = await managementApi.listProjects() as ProjectSummaryResponse[];
   return result.map(mapProjectSummary);
 }
 
 export async function fetchOverview(projectId: string): Promise<OverviewData> {
-  const headers = { "x-project-id": projectId };
-  const [overview, services] = await Promise.all([
-    rawApi.request<ManagementOverviewResponse>(`/api/v1/management/projects/${projectId}/overview`, { headers }),
-    rawApi.request<ServiceStatusResponse[]>(`/api/v1/management/projects/${projectId}/services`, { headers }),
-  ]);
+  const overview = await managementApi.getOverview(projectId) as ManagementOverviewResponse;
+  let services: ServiceStatusResponse[] = [];
+  try {
+    services = await managementApi.getServices(projectId) as ServiceStatusResponse[];
+  } catch (reason) {
+    if (!(reason instanceof TypeError) && (!(reason instanceof Error) || !("status" in reason) || Number((reason as { status: number }).status) < 500)) throw reason;
+  }
   return mapManagementOverview(overview, services);
 }

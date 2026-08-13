@@ -7,11 +7,13 @@ export const demoProjects: AdminProject[] = [
 ];
 export const demoOverview: OverviewData = {
   accounts: 2847, roles: 12, healthyServices: 5, checkedServices: 6, auditEvents: 184,
+  checkedAt: "demo",
+  sectionErrors: {},
   services: [
-    { name: "API Gateway", status: "healthy", latency: 42 },
-    { name: "Authentication", status: "healthy", latency: 68 },
-    { name: "RBAC & Audit", status: "healthy", latency: 81 },
-    { name: "Settings", status: "degraded", latency: 346 },
+    { name: "API Gateway", status: "healthy", latency: 42, checkedAt: "demo" },
+    { name: "Authentication", status: "healthy", latency: 68, checkedAt: "demo" },
+    { name: "RBAC & Audit", status: "healthy", latency: 81, checkedAt: "demo" },
+    { name: "Settings", status: "degraded", latency: 346, checkedAt: "demo" },
   ],
   activity: [
     { action: "Role updated", actor: "Avery Chen", resource: "Support lead", when: "8 min ago" },
