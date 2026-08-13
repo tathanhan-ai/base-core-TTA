@@ -75,3 +75,25 @@ test("expires cache entries after the configured thirty-second lifetime", () => 
   assert.equal(getCache("overview:northwind", 30_099).projectId, "northwind");
   assert.equal(getCache("overview:northwind", 30_100), undefined);
 });
+
+test("reports enabled overview sections with missing targets as not configured and does not cache them", async () => {
+  clearCache();
+  const input = {
+    projectId: "northwind",
+    token: "token",
+    requestId: "req",
+    project: { projectId: "northwind", features: { auth: true, rbac: true, audit: true } },
+    upstreams: {},
+  };
+
+  const first = await getOverview(input);
+  const second = await getOverview(input);
+
+  assert.deepEqual(first.sections, {
+    users: { status: "unavailable", errorCode: "NOT_CONFIGURED" },
+    roles: { status: "unavailable", errorCode: "NOT_CONFIGURED" },
+    audit: { status: "unavailable", errorCode: "NOT_CONFIGURED" },
+  });
+  assert.equal(typeof second.checkedAt, "string");
+  assert.equal(getCache("overview:northwind"), undefined);
+});

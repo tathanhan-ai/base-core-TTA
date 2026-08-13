@@ -22,6 +22,9 @@ const resolveServiceRegistry = (env = process.env) => ({
 
 const requireProject = (registry) => (req, _res, next) => {
   const projectId = String(req.params.projectId || "");
+  const headerProjectId = req.get("x-project-id");
+  if (!headerProjectId) return next(new AppError("Project id header is required", 400, "PROJECT_ID_REQUIRED"));
+  if (headerProjectId !== projectId) return next(new AppError("Project id header must match the route", 400, "PROJECT_ID_MISMATCH"));
   const project = registry.get(projectId);
   if (!project) return next(new AppError("Project not found", 404, "PROJECT_NOT_FOUND"));
   if (!req.auth.projectIds.includes(projectId)) return next(new AppError("You do not have access to this project", 403, "PROJECT_FORBIDDEN"));

@@ -7,4 +7,5 @@ startService({
   serviceName: process.env.SERVICE_NAME || "management-service",
   port: process.env.PORT || 4108,
   routes: createManagementRoutes(),
+  mongoUri: "",
 });

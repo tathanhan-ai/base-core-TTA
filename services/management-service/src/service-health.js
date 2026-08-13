@@ -1,3 +1,5 @@
+const { getCache, setCache } = require("./cache");
+
 const SERVICE_DEFINITIONS = Object.freeze({
   auth: Object.freeze({ name: "Authentication", feature: "auth" }),
   rbacAudit: Object.freeze({ name: "Roles and audit", features: ["rbac", "audit"] }),
@@ -23,43 +25,57 @@ const headers = ({ token, projectId, requestId }) => ({
   "x-request-id": requestId,
 });
 
-const endpoint = async (baseUrl, pathname, context) => {
+const endpoint = async (baseUrl, pathname, context, acceptedStatuses = []) => {
   const response = await fetch(`${baseUrl}${pathname}`, { headers: headers(context), signal: AbortSignal.timeout(2000) });
-  if (!response.ok) throw new Error(`Upstream status ${response.status}`);
+  if (!response.ok && !acceptedStatuses.includes(response.status)) throw new Error(`Upstream status ${response.status}`);
   return response.json();
 };
 
 const errorCode = (error) => error?.name === "TimeoutError" || error?.name === "AbortError" ? "UPSTREAM_TIMEOUT" : "UPSTREAM_ERROR";
 
+const validHealth = (value) => value && typeof value === "object" && value.status === "ok";
+const validReadiness = (value) => value && typeof value === "object" && ["ready", "not_ready"].includes(value.status);
+
 const checkOne = async ({ key, definition, url, context }) => {
   const checkedAt = new Date().toISOString();
   if (!url) return { key, name: definition.name, state: "not_configured", checkedAt, errorCode: "NOT_CONFIGURED" };
   const startedAt = Date.now();
-  const result = await Promise.allSettled([endpoint(url, "/health", context), endpoint(url, "/ready", context), endpoint(url, "/manifest", context)]);
+  const result = await Promise.allSettled([
+    endpoint(url, "/health", context),
+    endpoint(url, "/ready", context, [503]),
+    endpoint(url, "/manifest", context),
+  ]);
   const [health, readiness, manifest] = result;
   const failed = result.find((item) => item.status === "rejected");
   const partial = Boolean(failed);
   const healthValue = health.status === "fulfilled" ? health.value : undefined;
   const readinessValue = readiness.status === "fulfilled" ? readiness.value : undefined;
   const manifestValue = manifest.status === "fulfilled" ? manifest.value : undefined;
+  const invalidPayload = (health.status === "fulfilled" && !validHealth(healthValue))
+    || (readiness.status === "fulfilled" && !validReadiness(readinessValue));
+  const notReady = validReadiness(readinessValue) && readinessValue.status === "not_ready";
   return {
     key,
     name: definition.name,
-    state: partial ? (health.status === "rejected" ? "unreachable" : "degraded") : "healthy",
-    ...(healthValue?.status === "ok" ? { health: "ok" } : {}),
-    ...(readinessValue?.status === "ready" || readinessValue?.status === "not_ready" ? { readiness: readinessValue.status } : {}),
+    state: partial ? (health.status === "rejected" ? "unreachable" : "degraded") : (invalidPayload || notReady ? "degraded" : "healthy"),
+    ...(validHealth(healthValue) ? { health: "ok" } : {}),
+    ...(validReadiness(readinessValue) ? { readiness: readinessValue.status } : {}),
     latencyMs: Date.now() - startedAt,
     checkedAt,
     ...(manifestValue ? { manifest: { version: manifestValue.version, responsibilities: manifestValue.responsibilities || manifestValue.owns || [] } } : {}),
-    ...(failed ? { errorCode: errorCode(failed.reason) } : {}),
+    ...(failed ? { errorCode: errorCode(failed.reason) } : invalidPayload ? { errorCode: "UPSTREAM_INVALID_RESPONSE" } : {}),
   };
 };
 
-const checkServices = async ({ project, requestId, token, registry = {} }) => {
+const checkServices = async ({ project, requestId, token, registry = {}, now = Date.now() }) => {
+  const cacheKey = `health:${project.projectId}`;
+  const cached = getCache(cacheKey, now);
+  if (cached) return cached;
   const context = { projectId: project.projectId, requestId, token };
-  return Promise.all(Object.entries(SERVICE_DEFINITIONS)
+  const services = await Promise.all(Object.entries(SERVICE_DEFINITIONS)
     .filter(([, definition]) => isEnabled(definition, project.features))
     .map(([key, definition]) => checkOne({ key, definition, url: registry[key], context })));
+  return setCache(cacheKey, services, 30_000, now);
 };
 
 module.exports = { SERVICE_DEFINITIONS, checkServices };

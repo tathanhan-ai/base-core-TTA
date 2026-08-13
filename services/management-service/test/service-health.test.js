@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const test = require("node:test");
 
+const { clearCache } = require("../src/cache");
 const { checkServices } = require("../src/service-health");
 
 const startServer = async (handler) => {
@@ -45,7 +46,77 @@ test("checks only configured, feature-enabled registry services and merges healt
 });
 
 test("marks enabled services without a configured URL as not configured", async () => {
+  clearCache();
   const services = await checkServices({ project: { projectId: "northwind", features: { auth: true } }, requestId: "health-124", registry: {} });
   assert.deepEqual(services[0].state, "not_configured");
   assert.equal(services[0].errorCode, "NOT_CONFIGURED");
+});
+
+test("caches project service health for thirty seconds and reprobes after expiry", async (t) => {
+  clearCache();
+  let probes = 0;
+  const auth = await startServer((req, res) => {
+    probes += 1;
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "ok" }));
+    if (req.url === "/ready") return res.end(JSON.stringify({ status: "ready" }));
+    res.end(JSON.stringify({ version: "1.0.0" }));
+  });
+  t.after(async () => auth.close());
+  const input = {
+    project: { projectId: "northwind", features: { auth: true } },
+    requestId: "health-cache",
+    registry: { auth: auth.url },
+  };
+
+  const first = await checkServices({ ...input, now: 100 });
+  const second = await checkServices({ ...input, now: 30_099 });
+  assert.deepEqual(second, first);
+  assert.equal(probes, 3);
+
+  await checkServices({ ...input, now: 30_100 });
+  assert.equal(probes, 6);
+});
+
+test("parses a 503 readiness response as not ready and degraded", async (t) => {
+  clearCache();
+  const auth = await startServer((req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "ok" }));
+    if (req.url === "/ready") {
+      res.statusCode = 503;
+      return res.end(JSON.stringify({ status: "not_ready" }));
+    }
+    res.end(JSON.stringify({ version: "1.0.0" }));
+  });
+  t.after(async () => auth.close());
+
+  const [service] = await checkServices({
+    project: { projectId: "readiness-503", features: { auth: true } },
+    requestId: "health-not-ready",
+    registry: { auth: auth.url },
+  });
+
+  assert.equal(service.health, "ok");
+  assert.equal(service.readiness, "not_ready");
+  assert.equal(service.state, "degraded");
+});
+
+test("does not call malformed health or readiness payloads healthy", async (t) => {
+  clearCache();
+  const auth = await startServer((req, res) => {
+    if (req.url === "/health") return res.end(JSON.stringify({ status: "up" }));
+    if (req.url === "/ready") return res.end(JSON.stringify({ ready: true }));
+    res.end(JSON.stringify({ version: "1.0.0" }));
+  });
+  t.after(async () => auth.close());
+
+  const [service] = await checkServices({
+    project: { projectId: "malformed-health", features: { auth: true } },
+    requestId: "health-malformed",
+    registry: { auth: auth.url },
+  });
+
+  assert.equal(service.state, "degraded");
+  assert.equal(service.health, undefined);
+  assert.equal(service.readiness, undefined);
+  assert.equal(service.errorCode, "UPSTREAM_INVALID_RESPONSE");
 });

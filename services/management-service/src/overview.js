@@ -13,6 +13,8 @@ const unavailable = (error) => ({
   errorCode: error?.name === "TimeoutError" || error?.name === "AbortError" ? "UPSTREAM_TIMEOUT" : "UPSTREAM_ERROR",
 });
 
+const notConfigured = () => ({ status: "unavailable", errorCode: "NOT_CONFIGURED" });
+
 const requestJson = async (url, context) => {
   try {
     const response = await fetch(url, { headers: upstreamHeaders(context), signal: AbortSignal.timeout(timeoutMs) });
@@ -30,14 +32,20 @@ const getOverview = async ({ projectId, token, requestId, project, upstreams = p
 
   const context = { projectId, token, requestId };
   const sources = [];
-  if (project.features?.auth && upstreams.auth) {
-    sources.push(["users", requestJson(`${upstreams.auth}/admin/users?page=1&limit=1`, context).then((data) => ({ status: "ok", total: Number(data?.pagination?.total || 0) }))]);
+  if (project.features?.auth) {
+    sources.push(["users", upstreams.auth
+      ? requestJson(`${upstreams.auth}/admin/users?page=1&limit=1`, context).then((data) => ({ status: "ok", total: Number(data?.pagination?.total || 0) }))
+      : Promise.resolve(notConfigured())]);
   }
-  if (project.features?.rbac && upstreams.rbacAudit) {
-    sources.push(["roles", requestJson(`${upstreams.rbacAudit}/rbac/roles`, context).then((data) => ({ status: "ok", total: Array.isArray(data) ? data.length : 0 }))]);
+  if (project.features?.rbac) {
+    sources.push(["roles", upstreams.rbacAudit
+      ? requestJson(`${upstreams.rbacAudit}/rbac/roles`, context).then((data) => ({ status: "ok", total: Array.isArray(data) ? data.length : 0 }))
+      : Promise.resolve(notConfigured())]);
   }
-  if (project.features?.audit && upstreams.rbacAudit) {
-    sources.push(["audit", requestJson(`${upstreams.rbacAudit}/audit/logs?page=1&limit=10`, context).then((data) => ({ status: "ok", items: Array.isArray(data?.items) ? data.items : [] }))]);
+  if (project.features?.audit) {
+    sources.push(["audit", upstreams.rbacAudit
+      ? requestJson(`${upstreams.rbacAudit}/audit/logs?page=1&limit=10`, context).then((data) => ({ status: "ok", items: Array.isArray(data?.items) ? data.items : [] }))
+      : Promise.resolve(notConfigured())]);
   }
 
   const settled = await Promise.allSettled(sources.map(([, request]) => request));
