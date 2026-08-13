@@ -234,3 +234,5 @@ GitHub Actions dựng production stack sạch và chạy smoke test trên mỗi 
 Hạ tầng triển khai thật vẫn phải cung cấp HTTPS/reverse proxy, backup ngoài máy chủ,
 SMTP production, CORS đúng domain, monitoring và shared rate-limit store nếu chạy nhiều
 Auth replica. Đây là deployment gate, không phải giá trị nên commit vào repo.
+
+# base-core-TTA
