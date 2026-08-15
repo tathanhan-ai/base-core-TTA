@@ -1,9 +1,0 @@
-node_modules
-coverage
-.git
-.next
-dist
-build
-**/work/
-*.log
-.env
