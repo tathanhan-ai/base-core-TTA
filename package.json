@@ -19,7 +19,10 @@
     "start:rbac-audit": "npm --workspace @angiagreen-ms/rbac-audit-service start",
     "start:notification": "npm --workspace @angiagreen-ms/notification-service start",
     "start:payment": "npm --workspace @angiagreen-ms/payment-service start",
-    "start:settings": "npm --workspace @angiagreen-ms/settings-service start"
+    "start:settings": "npm --workspace @angiagreen-ms/settings-service start",
+    "start:shipping": "npm --workspace @angiagreen-ms/shipping-service start",
+    "test:gateway": "node --test workers/all1-shared-gateway/test/worker.test.mjs",
+    "test:all1-core": "node --test workers/all1-shared-gateway/test/worker.test.mjs services/shipping-service/test/shipping.test.js services/payment-service/test/payment.test.js services/notification-service/test/notification.test.js"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",

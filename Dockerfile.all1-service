@@ -1,0 +1,27 @@
+FROM node:22-alpine
+
+ARG SERVICE_PATH
+ARG SERVICE_PORT=4600
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY packages/all1-shared-schema ./packages/all1-shared-schema
+COPY packages/backend-core ./packages/backend-core
+COPY services/${SERVICE_PATH}/package.json ./services/${SERVICE_PATH}/package.json
+
+RUN npm ci --omit=dev --workspace=@all1/shared-schema --workspace=@internal/backend-core --workspace=services/${SERVICE_PATH} --include-workspace-root=false
+
+COPY services/${SERVICE_PATH}/src ./services/${SERVICE_PATH}/src
+
+ENV NODE_ENV=production
+ENV PORT=${SERVICE_PORT}
+
+USER node
+WORKDIR /app/services/${SERVICE_PATH}
+EXPOSE ${SERVICE_PORT}
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=4 \
+  CMD wget -qO- http://127.0.0.1:${PORT}/ready >/dev/null || exit 1
+
+CMD ["node", "src/index.js"]

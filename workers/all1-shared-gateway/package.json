@@ -1,0 +1,11 @@
+{
+  "name": "@all1/shared-gateway-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/worker.mjs",
+  "scripts": {
+    "test": "node --test test/worker.test.mjs",
+    "check": "node --check src/worker.mjs && node --check test/worker.test.mjs"
+  }
+}

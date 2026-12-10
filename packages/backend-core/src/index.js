@@ -6,6 +6,28 @@ const helmet = require("helmet");
 const jwt = require("jsonwebtoken");
 const morgan = require("morgan");
 const { z, ZodError } = require("zod");
+const { createPgDatabase } = require("./postgres");
+const { createEventBus } = require("./eventBus");
+
+function logJson(serviceName, level, event, data = {}) {
+  if (getEnv("NODE_ENV") === "test" && getEnv("LOG_IN_TEST") !== "true") return;
+  console.log(
+    JSON.stringify({
+      ts: new Date().toISOString(),
+      service: serviceName,
+      level,
+      event,
+      ...data,
+    })
+  );
+}
+
+function timingSafeEqualString(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !a || !b) return false;
+  const da = crypto.createHash("sha256").update(a).digest();
+  const db = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(da, db);
+}
 
 class AppError extends Error {
   constructor(message, statusCode = 500, code = "APP_ERROR", details) {
@@ -135,6 +157,30 @@ const requireInternalService = (req, _res, next) => {
   next();
 };
 
+/**
+ * Verifies X-ALL1-App-Key (from gw.all1.vn or internal apps) with timing-safe comparison.
+ * When GATEWAY_APP_KEY is not configured in local dev/test, allows requests unless REQUIRE_APP_KEY=true.
+ */
+const requireAppKey = (req, _res, next) => {
+  const expected = getEnv("GATEWAY_APP_KEY");
+  if (!expected) {
+    if (getEnv("NODE_ENV") === "production" || getEnv("REQUIRE_APP_KEY") === "true") {
+      next(new AppError("Gateway app key is not configured", 503, "APP_KEY_NOT_CONFIGURED"));
+      return;
+    }
+    next();
+    return;
+  }
+
+  const received = String(req.get("x-all1-app-key") || req.get("x-internal-token") || "").trim();
+  if (!timingSafeEqualString(received, expected)) {
+    next(new AppError("Missing or invalid X-ALL1-App-Key", 401, "UNAUTHORIZED"));
+    return;
+  }
+
+  next();
+};
+
 const formatIssues = (error) =>
   error.issues.map((issue) => ({
     path: issue.path.join("."),
@@ -243,26 +289,44 @@ const connectMongo = async (mongoUri = getEnv("MONGO_URI")) => {
   }
 };
 
-const createHealthRouter = (serviceName) => {
+const createHealthRouter = (serviceName, { pg, eventBus } = {}) => {
   const router = express.Router();
 
   router.get("/health", (_req, res) => {
     res.json({
       status: "ok",
       service: serviceName,
+      schema: pg?.schema || undefined,
       timestamp: new Date().toISOString(),
     });
   });
 
-  router.get("/ready", (_req, res) => {
-    const ready = readiness.mongo === "not_configured" || readiness.mongo === "connected";
+  router.get("/ready", async (_req, res) => {
+    const checks = {
+      mongo: readiness.mongo,
+    };
+    let ready = readiness.mongo === "not_configured" || readiness.mongo === "connected";
+
+    if (pg) {
+      const pgCheck = await pg.ping();
+      checks.postgres = pgCheck;
+      if (pgCheck.status !== "connected" && pgCheck.status !== "not_configured") {
+        ready = false;
+      }
+    }
+    if (eventBus) {
+      const redisCheck = await eventBus.ping();
+      checks.redis = redisCheck;
+      // Redis is optional-degrade unless strict, still reported transparently
+      if (getEnv("STRICT_REDIS_READY") === "true" && redisCheck.status === "error") {
+        ready = false;
+      }
+    }
 
     res.status(ready ? 200 : 503).json({
       status: ready ? "ready" : "not_ready",
       service: serviceName,
-      checks: {
-        mongo: readiness.mongo,
-      },
+      checks,
       error: readiness.error || undefined,
       timestamp: new Date().toISOString(),
     });
@@ -286,12 +350,27 @@ const errorHandler = (error, req, res, _next) => {
   });
 };
 
-const createServiceApp = ({ serviceName, routes }) => {
+const createServiceApp = ({ serviceName, routes, pg, eventBus }) => {
   const app = express();
   const allowedOrigins = getAllowedOrigins();
 
   app.set("trust proxy", 1);
   app.use(requestContext);
+  app.use((req, res, next) => {
+    const start = Date.now();
+    res.on("finish", () => {
+      if (req.path === "/health") return;
+      logJson(serviceName, res.statusCode >= 500 ? "error" : "info", "http_request", {
+        requestId: req.requestId,
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        latencyMs: Date.now() - start,
+        workspaceId: req.get("x-workspace-id") || undefined,
+      });
+    });
+    next();
+  });
   app.use(compression());
   app.use(helmet());
   app.use(
@@ -307,11 +386,11 @@ const createServiceApp = ({ serviceName, routes }) => {
   );
   app.use(express.json({ limit: getEnv("JSON_LIMIT", "2mb") }));
 
-  if (getEnv("NODE_ENV") !== "test") {
+  if (getEnv("NODE_ENV") !== "test" && getEnv("LOG_FORMAT") === "dev") {
     app.use(morgan("dev"));
   }
 
-  app.use(createHealthRouter(serviceName));
+  app.use(createHealthRouter(serviceName, { pg, eventBus }));
 
   if (routes) {
     app.use("/", routes);
@@ -323,18 +402,33 @@ const createServiceApp = ({ serviceName, routes }) => {
   return app;
 };
 
-const startService = ({ serviceName, port, routes, mongoUri = process.env.MONGO_URI }) => {
-  const app = createServiceApp({ serviceName, routes });
+const startService = ({
+  serviceName,
+  port,
+  routes,
+  mongoUri = process.env.MONGO_URI,
+  pg,
+  eventBus,
+  onBeforeStart,
+}) => {
+  const app = createServiceApp({ serviceName, routes, pg, eventBus });
   const resolvedPort = Number(port || process.env.PORT || 4000);
 
-  app.startPromise = connectMongo(mongoUri)
+  app.startPromise = Promise.resolve()
+    .then(() => connectMongo(mongoUri))
+    .then(() => (onBeforeStart ? onBeforeStart() : undefined))
+    .then(() => (eventBus ? eventBus.connect() : undefined))
     .then(() => {
       app.server = app.listen(resolvedPort, () => {
-        console.log(`${serviceName} listening on port ${resolvedPort}`);
+        logJson(serviceName, "info", "service_started", {
+          port: resolvedPort,
+          schema: pg?.schema || undefined,
+          redisConfigured: eventBus ? eventBus.isConfigured() : false,
+        });
       });
     })
     .catch((error) => {
-      console.error(`${serviceName} failed to start: ${error.message}`);
+      logJson(serviceName, "error", "service_start_failed", { error: error.message });
       process.exitCode = 1;
     });
 
@@ -346,18 +440,23 @@ module.exports = {
   authenticateJwt,
   asyncHandler,
   connectMongo,
+  createEventBus,
+  createPgDatabase,
   createServiceApp,
   escapeRegex,
   getAllowedOrigins,
   getEnv,
   getNumberEnv,
   getPagination,
+  logJson,
   paginationQuerySchema,
   requestContext,
+  requireAppKey,
   requireInternalService,
   requireEnv,
   requireRoles,
   startService,
+  timingSafeEqualString,
   toPaginatedResponse,
   validateRequest,
 };

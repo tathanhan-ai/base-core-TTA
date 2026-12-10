@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "all1-shared-gateway",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "routes": [
+    {
+      "pattern": "gw.all1.vn",
+      "custom_domain": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2_ALL1",
+      "bucket_name": "all1-vn"
+    },
+    {
+      "binding": "R2_SHOPTTA",
+      "bucket_name": "shoptta"
+    }
+  ],
+  "vars": {
+    "ALL1_CRM_ORIGIN": "https://chat.all1.vn",
+    "POS_ORIGIN": "https://pos.all1.vn",
+    "ALL1_PORTAL_ORIGIN": "https://all1.vn",
+    "SHOPTTA_API_ORIGIN": "https://api.shop.all1.vn",
+    "PUBLIC_GATEWAY_ORIGIN": "https://gw.all1.vn",
+    "CORE_SERVICES_ORIGIN": "https://core-gw.all1.vn"
+  }
+}

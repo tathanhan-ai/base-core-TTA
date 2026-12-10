@@ -1,0 +1,113 @@
+# ALL1 Core Shared Microservices Stack (Phase 1)
+# - all1-redis: Event Bus (Redis Streams: all1:events)
+# - all1-notification-service (127.0.0.1:4601, PG schema: notify)
+# - all1-payment-service      (127.0.0.1:4602, PG schema: payment)
+# - all1-shipping-service     (127.0.0.1:4603, PG schema: shipping)
+name: all1-core
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: all1-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - all1_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - all1-core-net
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: notification-service
+        SERVICE_PORT: 4601
+    image: all1-notification-service:${IMAGE_TAG:-latest}
+    container_name: all1-notification-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: notification-service
+      PORT: 4601
+      PG_SCHEMA: notify
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4601:4601"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: payment-service
+        SERVICE_PORT: 4602
+    image: all1-payment-service:${IMAGE_TAG:-latest}
+    container_name: all1-payment-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: payment-service
+      PORT: 4602
+      PG_SCHEMA: payment
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4602:4602"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  shipping-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: shipping-service
+        SERVICE_PORT: 4603
+    image: all1-shipping-service:${IMAGE_TAG:-latest}
+    container_name: all1-shipping-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: shipping-service
+      PORT: 4603
+      PG_SCHEMA: shipping
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4603:4603"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+volumes:
+  all1_redis_data:
+
+networks:
+  all1-core-net:
+    driver: bridge
+  all1crm_default:
+    external: true
