@@ -53,9 +53,9 @@ public class OrderService {
             String customerPhone,
             String shippingAddress,
             String paymentMethod,
-            boolean paidNow,
-            long discountVnd,
-            long shippingFeeVnd,
+            Boolean paidNow,
+            Long discountVnd,
+            Long shippingFeeVnd,
             String carrierCode,
             String trackingCode,
             String bankCode,
@@ -89,11 +89,11 @@ public class OrderService {
                 reserveItems.add(Map.of("productId", it.productId().trim(), "quantity", it.quantity()));
             }
         }
-        long discount = Math.max(0L, Math.min(subtotal, input.discountVnd()));
-        long shipFee = Math.max(0L, input.shippingFeeVnd());
+        long discount = Math.max(0L, Math.min(subtotal, input.discountVnd() == null ? 0L : input.discountVnd()));
+        long shipFee = Math.max(0L, input.shippingFeeVnd() == null ? 0L : input.shippingFeeVnd());
         long total = Math.max(0L, subtotal - discount + shipFee);
         long codAmount = "COD".equals(paymentMethod) ? total : 0L;
-        boolean paidNow = input.paidNow() || ("POS_COUNTER".equals(channel) && "CASH".equals(paymentMethod));
+        boolean paidNow = Boolean.TRUE.equals(input.paidNow()) || ("POS_COUNTER".equals(channel) && "CASH".equals(paymentMethod));
         String paymentStatus = paidNow ? "PAID" : "PENDING";
         String packingStatus = "POS_COUNTER".equals(channel) ? "DELIVERED" : "NEW";
 
