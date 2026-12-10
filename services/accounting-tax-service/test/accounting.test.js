@@ -38,6 +38,27 @@ test("accounting-tax-service records idempotent revenue ledger and computes 1.5%
     const sum = await sumRes.json();
     assert.equal(sum.totalRevenueVnd, 1000000);
     assert.equal(sum.totalTaxEstimateVnd, 15000);
+
+    // Negative revenue rejected with 400
+    const negRes = await fetch(`${baseUrl}/ledger/record`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Workspace-Id": "ws-1" },
+      body: JSON.stringify({ orderCode: "POS-NEG", totalVnd: -5000 }),
+    });
+    assert.equal(negRes.status, 400);
+
+    // Enforces X-ALL1-App-Key whenever GATEWAY_APP_KEY is configured
+    process.env.GATEWAY_APP_KEY = "test-accounting-secret-key";
+    try {
+      const unauthRes = await fetch(`${baseUrl}/tax/summary`, { headers: { "X-Workspace-Id": "ws-1" } });
+      assert.equal(unauthRes.status, 401);
+      const authRes = await fetch(`${baseUrl}/tax/summary`, {
+        headers: { "X-Workspace-Id": "ws-1", "X-ALL1-App-Key": "test-accounting-secret-key" },
+      });
+      assert.equal(authRes.status, 200);
+    } finally {
+      delete process.env.GATEWAY_APP_KEY;
+    }
   } finally {
     await new Promise((r) => server.close(r));
   }

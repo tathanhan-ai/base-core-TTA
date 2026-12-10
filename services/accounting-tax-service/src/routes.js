@@ -29,7 +29,7 @@ function requireAppKeyOrSession(req, _res, next) {
     }
   }
 
-  if (getEnv("NODE_ENV") !== "production" && getEnv("REQUIRE_APP_KEY") !== "true") {
+  if (!expectedKey && !jwtSecret && getEnv("NODE_ENV") !== "production" && getEnv("REQUIRE_APP_KEY") !== "true") {
     return next();
   }
   return next(new AppError("Missing or invalid session or X-ALL1-App-Key", 401, "UNAUTHORIZED"));
@@ -57,8 +57,9 @@ function createAccountingRoutes({ store } = {}) {
     requireAppKeyOrSession,
     asyncHandler(async (req, res) => {
       const { orderCode, channel, paymentMethod, carrierCode, totalVnd, paidAt, workspaceId } = req.body || {};
-      if (!orderCode) {
-        res.status(400).json({ code: "VALIDATION_ERROR", message: "orderCode is required" });
+      const safeTotal = Number(totalVnd);
+      if (!orderCode || !Number.isFinite(safeTotal) || safeTotal < 0) {
+        res.status(400).json({ code: "VALIDATION_ERROR", message: "orderCode and non-negative totalVnd are required" });
         return;
       }
       const ws = String(workspaceId || req.get("x-workspace-id") || "default").trim();
@@ -68,7 +69,7 @@ function createAccountingRoutes({ store } = {}) {
         channel,
         paymentMethod,
         carrierCode,
-        totalVnd,
+        totalVnd: Math.round(safeTotal),
         paidAt,
       });
       res.status(duplicate ? 200 : 201).json({ ...entry, duplicate });
