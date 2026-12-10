@@ -8,7 +8,7 @@
  */
 
 const SERVICE_NAME = "all1-shared-gateway";
-const SERVICE_VERSION = "2.1.0";
+const SERVICE_VERSION = "3.0.0";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const CARRIERS = Object.freeze([
@@ -388,7 +388,7 @@ export default {
             service: SERVICE_NAME,
             version: SERVICE_VERSION,
             runtime: "cloudflare-workers",
-            modules: ["shipping", "otp", "payments", "media", "inventory", "orders", "accounting"],
+            modules: ["shipping", "otp", "payments", "media", "inventory", "orders", "accounting", "auth", "channels", "ai"],
             bindings: {
               r2All1: Boolean(env?.R2_ALL1),
               r2Shoptta: Boolean(env?.R2_SHOPTTA),
@@ -549,6 +549,28 @@ export default {
         });
         if (proxied) return proxied;
         return jsonResponse({ accepted: true, provider: "bluesea", receivedAt: new Date().toISOString() }, 200, requestId);
+      }
+
+      // 4c. Public JWKS Discovery (RS256 public key for offline microservice verification)
+      if (pathname === "/.well-known/jwks.json" && method === "GET") {
+        const proxied = await proxyCoreService({ env, path: "/internal/auth/.well-known/jwks.json", method: "GET", requestId });
+        if (proxied) return proxied;
+        return jsonResponse({ keys: [] }, 200, requestId);
+      }
+
+      // 4d. Public Multi-Platform Channel Webhooks -> channel-connector-service
+      const channelWebhookMatch = pathname.match(/^\/webhooks\/channels\/([^/]+)$/);
+      if (channelWebhookMatch && method === "POST") {
+        const payload = (await readJsonBody(request)) || {};
+        const proxied = await proxyCoreService({
+          env,
+          path: `/internal/channels/webhooks/${encodeURIComponent(channelWebhookMatch[1])}`,
+          method: "POST",
+          body: payload,
+          requestId,
+        });
+        if (proxied) return proxied;
+        return jsonResponse({ accepted: true, platform: channelWebhookMatch[1], receivedAt: new Date().toISOString() }, 200, requestId);
       }
 
       // 5. Public R2 Media Read (GET /v1/media/public/:bucket/:key+)
@@ -875,6 +897,26 @@ export default {
           requestId,
           extraHeaders: posWsHeaders,
         });
+        if (proxied) return proxied;
+      }
+
+      // 9c. GĐ 3 Auth/Tenant, Channels & AI/MCP Canonical Routes
+      if (pathname.startsWith("/v1/auth/") || pathname.startsWith("/v1/tenants/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({ env, path: `/internal/auth${subPath}${url.search || ""}`, method, body, requestId, extraHeaders: posWsHeaders });
+        if (proxied) return proxied;
+      }
+      if (pathname === "/v1/channels" || pathname.startsWith("/v1/channels/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({ env, path: `/internal/channels${subPath}${url.search || ""}`, method, body, requestId, extraHeaders: posWsHeaders });
+        if (proxied) return proxied;
+      }
+      if (pathname.startsWith("/v1/ai/") || pathname.startsWith("/v1/mcp/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({ env, path: `/internal/ai${subPath}${url.search || ""}`, method, body, requestId, extraHeaders: posWsHeaders });
         if (proxied) return proxied;
       }
 

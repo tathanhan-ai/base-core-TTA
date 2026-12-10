@@ -180,6 +180,88 @@ services:
       - all1-core-net
       - all1crm_default
 
+  # ── GĐ 3: Identity/Tenant JWKS, Channel Connector & AI/MCP Services ──
+  auth-tenant-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: auth-tenant-service
+        SERVICE_PORT: 4620
+    image: all1-auth-tenant-service:${IMAGE_TAG:-latest}
+    container_name: all1-auth-tenant-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: auth-tenant-service
+      PORT: 4620
+      PG_SCHEMA: auth
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4620:4620"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  channel-connector-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: channel-connector-service
+        SERVICE_PORT: 4621
+    image: all1-channel-connector-service:${IMAGE_TAG:-latest}
+    container_name: all1-channel-connector-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: channel-connector-service
+      PORT: 4621
+      PG_SCHEMA: channels
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4621:4621"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  ai-mcp-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: ai-mcp-service
+        SERVICE_PORT: 4622
+    image: all1-ai-mcp-service:${IMAGE_TAG:-latest}
+    container_name: all1-ai-mcp-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: ai-mcp-service
+      PORT: 4622
+      PG_SCHEMA: ai
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4622:4622"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
 volumes:
   all1_redis_data:
 

@@ -73,7 +73,7 @@ describe("ALL1 Shared Gateway Worker", () => {
     assert.equal(body.bindings.r2All1, true);
     assert.equal(body.bindings.r2Shoptta, true);
     assert.equal(body.bindings.appKeyConfigured, true);
-    assert.deepEqual(body.modules, ["shipping", "otp", "payments", "media", "inventory", "orders", "accounting"]);
+    assert.deepEqual(body.modules, ["shipping", "otp", "payments", "media", "inventory", "orders", "accounting", "auth", "channels", "ai"]);
   });
 
   it("handles CORS preflight OPTIONS", async () => {

@@ -28,6 +28,9 @@ const EVENT_TYPES = Object.freeze({
   SHIPMENT_STATUS_CHANGED: "shipment.status_changed",
   ORDER_CREATED: "order.created",
   ORDER_UPDATED: "order.updated",
+  CHANNEL_INBOUND_MESSAGE: "channel.inbound_message",
+  AI_MCP_TOOL_CALLED: "ai.mcp_tool_called",
+  TENANT_ENTITLEMENT_UPDATED: "tenant.entitlement_updated",
 });
 
 /** Canonical 6 Vietnam shipping carriers across all ALL1 apps. */
