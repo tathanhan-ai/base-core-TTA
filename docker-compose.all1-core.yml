@@ -103,6 +103,83 @@ services:
       - all1-core-net
       - all1crm_default
 
+  # ── GĐ 2: Independent POS & Inventory Cluster (PG schemas: inventory, orders, accounting) ──
+  catalog-inventory-service:
+    build:
+      context: ./services/catalog-inventory-service
+      dockerfile: Dockerfile
+    image: all1-catalog-inventory-service:${IMAGE_TAG:-latest}
+    container_name: all1-catalog-inventory-service
+    restart: unless-stopped
+    mem_limit: 320m
+    env_file: .env.all1-core
+    environment:
+      PORT: 4611
+      PG_SCHEMA: inventory
+      SPRING_DATASOURCE_URL: jdbc:postgresql://all1crm-postgres:5432/all1_services?currentSchema=inventory
+      SPRING_DATASOURCE_USERNAME: all1crm
+      REQUIRE_AUTH: "true"
+    ports:
+      - "127.0.0.1:4611:4611"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    image: all1-order-service:${IMAGE_TAG:-latest}
+    container_name: all1-order-service
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file: .env.all1-core
+    environment:
+      PORT: 4612
+      PG_SCHEMA: orders
+      SPRING_DATASOURCE_URL: jdbc:postgresql://all1crm-postgres:5432/all1_services?currentSchema=orders
+      SPRING_DATASOURCE_USERNAME: all1crm
+      INVENTORY_SERVICE_URL: http://catalog-inventory-service:4611
+      PAYMENT_SERVICE_URL: http://payment-service:4602
+      ACCOUNTING_SERVICE_URL: http://accounting-tax-service:4613
+      REQUIRE_AUTH: "true"
+    depends_on:
+      - catalog-inventory-service
+      - payment-service
+      - accounting-tax-service
+    ports:
+      - "127.0.0.1:4612:4612"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
+  accounting-tax-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.all1-service
+      args:
+        SERVICE_PATH: accounting-tax-service
+        SERVICE_PORT: 4613
+    image: all1-accounting-tax-service:${IMAGE_TAG:-latest}
+    container_name: all1-accounting-tax-service
+    restart: unless-stopped
+    mem_limit: 128m
+    env_file: .env.all1-core
+    environment:
+      SERVICE_NAME: accounting-tax-service
+      PORT: 4613
+      PG_SCHEMA: accounting
+      REDIS_URL: redis://redis:6379
+      REQUIRE_APP_KEY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4613:4613"
+    networks:
+      - all1-core-net
+      - all1crm_default
+
 volumes:
   all1_redis_data:
 

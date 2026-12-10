@@ -1,0 +1,17 @@
+{
+  "name": "@all1/accounting-tax-service",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/routes.js && node --check src/store.js",
+    "test": "node --test test/accounting.test.js"
+  },
+  "dependencies": {
+    "@all1/shared-schema": "file:../../packages/all1-shared-schema",
+    "@internal/backend-core": "file:../../packages/backend-core",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}

@@ -8,7 +8,7 @@
  */
 
 const SERVICE_NAME = "all1-shared-gateway";
-const SERVICE_VERSION = "2.0.0";
+const SERVICE_VERSION = "2.1.0";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const CARRIERS = Object.freeze([
@@ -388,7 +388,7 @@ export default {
             service: SERVICE_NAME,
             version: SERVICE_VERSION,
             runtime: "cloudflare-workers",
-            modules: ["shipping", "otp", "payments", "media"],
+            modules: ["shipping", "otp", "payments", "media", "inventory", "orders", "accounting"],
             bindings: {
               r2All1: Boolean(env?.R2_ALL1),
               r2Shoptta: Boolean(env?.R2_SHOPTTA),
@@ -829,6 +829,53 @@ export default {
         });
         if (proxied) return proxied;
         return jsonResponse({ code: "NOT_CONFIGURED", message: "Core notification service upstream is not configured" }, 503, requestId);
+      }
+
+      // 9b. GĐ 2 POS & Inventory Canonical Routes -> catalog-inventory, order, accounting services
+      const posWsHeaders = request.headers.get("X-Workspace-Id") ? { "X-Workspace-Id": request.headers.get("X-Workspace-Id") } : {};
+      if (pathname === "/v1/warehouses" || pathname.startsWith("/v1/warehouses/")
+          || pathname === "/v1/products" || pathname.startsWith("/v1/products/")
+          || pathname === "/v1/inventory" || pathname.startsWith("/v1/inventory/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({
+          env,
+          path: `/internal/inventory${subPath}${url.search || ""}`,
+          method,
+          body,
+          requestId,
+          extraHeaders: posWsHeaders,
+        });
+        if (proxied) return proxied;
+      }
+      if (pathname === "/v1/orders" || pathname.startsWith("/v1/orders/")
+          || pathname.startsWith("/v1/pos/")
+          || pathname.startsWith("/v1/packing/")
+          || pathname.startsWith("/v1/cod/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({
+          env,
+          path: `/internal/orders${subPath}${url.search || ""}`,
+          method,
+          body,
+          requestId,
+          extraHeaders: posWsHeaders,
+        });
+        if (proxied) return proxied;
+      }
+      if (pathname.startsWith("/v1/tax/") || pathname.startsWith("/v1/kiotviet/") || pathname.startsWith("/v1/ledger/")) {
+        const subPath = pathname.replace(/^\/v1/, "");
+        const body = method === "GET" || method === "HEAD" ? undefined : (await readJsonBody(request)) ?? undefined;
+        const proxied = await proxyCoreService({
+          env,
+          path: `/internal/accounting${subPath}${url.search || ""}`,
+          method,
+          body,
+          requestId,
+          extraHeaders: posWsHeaders,
+        });
+        if (proxied) return proxied;
       }
 
       // 10. R2 Media Upload (POST /v1/media/upload?bucket=all1-vn&key=folder/file.png)
